@@ -11,7 +11,7 @@ type Ctx = ContextType<typeof PowerPlantContext>
 function renderGeneration(patch: Partial<PowerPlantState["Turbine"]> = {}, top: Partial<PowerPlantState> = {}) {
   const state: PowerPlantState = { ...makeInitialState(), ...top }
   state.Turbine = { ...state.Turbine, ...patch }
-  const fns = { toggleGeneratorBreaker: vi.fn(), setLoadSetpoint: vi.fn() }
+  const fns = { toggleGeneratorBreaker: vi.fn(), toggleAutoSync: vi.fn(), setLoadSetpoint: vi.fn() }
   const value = { state, dispatch: vi.fn(), ...fns } as unknown as Ctx
   const { container } = render(
     <PowerPlantContext.Provider value={value}>
@@ -150,8 +150,55 @@ describe("Generation page", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Generator breaker, cover up" }))
     expect(fns.toggleGeneratorBreaker).not.toHaveBeenCalled() // only the handle refuses
     expect(screen.getByRole("switch", { name: "Generator breaker, cover up" }).getAttribute("title")).toBe(
-      "Speed is outside the synchronising window",
+      "Slip is outside the synchronising window (0 to +4 rpm)",
     )
+  })
+
+  it("lights Ready to close only at a positive slip of 0 to +4 rpm", () => {
+    for (const [rpm, state] of [[2999, "off"], [3000, "on"], [3004, "on"], [3005, "off"]] as const) {
+      renderGeneration({ rpm })
+      expect(screen.getByRole("img", { name: `Ready to close: ${state}` })).toBeTruthy()
+      cleanup()
+    }
+  })
+
+  describe("auto-sync turn switch (#203)", () => {
+    const holdAt3000 = { speedMode: "hold", runUpPoint: 3000, rpm: 2998 } as const
+
+    it("turns on in Hold at 3000 rpm, with the Hold at 3000 lamp lit", () => {
+      const fns = renderGeneration(holdAt3000)
+      expect(screen.getByRole("img", { name: "Hold at 3000: on" })).toBeTruthy()
+      const auto: HTMLElement = screen.getByRole("switch", { name: "Auto-sync" })
+      expect(auto.getAttribute("aria-disabled")).toBeNull()
+      fireEvent.click(auto)
+      expect(fns.toggleAutoSync).toHaveBeenCalledTimes(1)
+    })
+
+    it("is refused outside Hold at 3000, the lamp off and the reason as the tooltip", () => {
+      const fns = renderGeneration({ speedMode: "free" })
+      expect(screen.getByRole("img", { name: "Hold at 3000: off" })).toBeTruthy()
+      const auto: HTMLElement = screen.getByRole("switch", { name: "Auto-sync" })
+      expect(auto.getAttribute("aria-disabled")).toBe("true")
+      expect(auto.querySelector("title")?.textContent).toBe("Hold at 3000 rpm with the breaker open first")
+      fireEvent.click(auto)
+      expect(fns.toggleAutoSync).not.toHaveBeenCalled()
+    })
+
+    it("shows AUTO while syncing and can be turned off", () => {
+      const fns = renderGeneration({ ...holdAt3000, autoSync: true })
+      const auto: HTMLElement = screen.getByRole("switch", { name: "Auto-sync" })
+      expect(auto.getAttribute("aria-checked")).toBe("true")
+      fireEvent.click(auto)
+      expect(fns.toggleAutoSync).toHaveBeenCalledTimes(1)
+    })
+
+    it("is disabled with the Vital bus dead", () => {
+      const fns = renderGeneration(holdAt3000, { vitalFeedBreaker: false, emyBreaker: false })
+      const auto: HTMLElement = screen.getByRole("switch", { name: "Auto-sync" })
+      expect(auto.getAttribute("aria-disabled")).toBe("true")
+      fireEvent.click(auto)
+      expect(fns.toggleAutoSync).not.toHaveBeenCalled()
+    })
   })
 
   it("can always open a closed breaker", () => {

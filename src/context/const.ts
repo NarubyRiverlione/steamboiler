@@ -102,7 +102,9 @@ export const CstSimulation = {
     PID_Kd: 0.0005, // Derivative gain
 
     // Phase 4: Generator breaker constants
-    BreakerRPMMargin: 2, // ±2 RPM from SyncRPM: both breakers close inside it; only the unit aux breaker auto-opens outside it (#189, #201)
+    BreakerRPMMargin: 2, // ±2 RPM from SyncRPM: the unit aux breaker closes inside it and auto-opens outside it (#189, #201)
+    SyncSlipMax: 4, // rpm: the generator breaker closes at a slip of 0 to +4 rpm (0 to +0.067 Hz, IEEE C50.13, positive slip only; #203, design-basis.md)
+    AutoSyncOffset: 3, // rpm: auto-sync aims the speed reference at SyncRPM + this (0.05 Hz, inside the sourced 0.02-0.1 Hz practice; #203, design-basis.md)
 
     // Generator load (#71, ADR 0027): the load reference ramps at LoadRate on the grid (#201); in house load operation the load is a resisting torque
     LoadRate: 0.03, // share of rated output per minute, up and down (sourced from coal units, docs/research/2026-11-generator-load-rate.md)

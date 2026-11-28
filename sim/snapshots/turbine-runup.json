@@ -104,6 +104,7 @@
     "speedReference": 3000,
     "generatorBreaker": false,
     "unitAuxBreaker": false,
+    "autoSync": false,
     "pidIntegralError": 0.0011771721050080357,
     "turbineTripped": false,
     "turningGearEngaged": false,

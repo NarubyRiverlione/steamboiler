@@ -41,7 +41,9 @@ export default function PowerPlantTick(entry: PowerPlantState): PowerPlantState 
 
   // Lube oil (ADR 0050): the header pressure of this tick trips a running turbine before any steam leaves through the valve
   const oilNewState: OilState = OilTick(state.Oil)
-  const turbineAfterClosure: TurbineState = TurbineTripOnLowOil(turbineAfterLevel, oilNewState)
+  const turbineAfterOil: TurbineState = TurbineTripOnLowOil(turbineAfterLevel, oilNewState)
+  // A dead Vital bus stops an auto-sync in progress and the switch goes back to off (#203)
+  const turbineAfterClosure: TurbineState = isVitalBusLive(state) || !turbineAfterOil.autoSync ? turbineAfterOil : { ...turbineAfterOil, autoSync: false }
 
   // remove steam via bypass valve
   const bypassResult = BoilerRemoveSteam(ventedBoiler, turbineAfterClosure, "BYPASS")
