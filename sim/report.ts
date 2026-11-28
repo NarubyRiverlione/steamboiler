@@ -177,10 +177,13 @@ export const panels: Panel[] = [
   {
     group: "Turbine",
     row: 2,
-    title: "Electric output",
+    title: "Electric output and load reference",
     kind: "other",
     unit: "MW",
-    series: one("Output", (s) => s.Turbine.electricOutput),
+    series: [
+      { label: "Output", value: (s) => s.Turbine.electricOutput },
+      { label: "Load reference", value: (s) => s.Turbine.loadReference },
+    ],
   },
   {
     group: "Turbine",

@@ -11,8 +11,20 @@ describe("load-rejection", () => {
   const after = samples.filter((s) => s.time >= RejectionOpenAt)
   const opened = after.findIndex((s) => !s.state.Turbine.unitAuxBreaker)
 
-  test("the plant carries the full load on the grid before the generator breaker opens", () => {
-    expect(before[before.length - 1].state.Turbine.electricOutput).toBeCloseTo(RejectionLoad, 6)
+  // The MW controller holds the reference within a few tenths of a MW (measured 99.9 to 100.1 MW, #201); the grid holds the speed
+  test("the plant carries the full load on the grid before the generator breaker opens, at 3000 rpm", () => {
+    const last = before[before.length - 1].state.Turbine
+    expect(Math.abs(last.electricOutput - RejectionLoad)).toBeLessThan(0.5)
+    expect(last.rpm).toBe(SyncRPM)
+  })
+
+  // With the unit aux breaker closed the hand open keeps Synchronised (house load operation); the first tick's rise opens
+  // the unit aux breaker, which ends it in Hold at 3000 rpm (#135)
+  test("the shaft is free from the first tick after the open: the unit aux breaker opens and Synchronised ends in Hold at 3000 rpm", () => {
+    expect(after[1].state.Turbine.rpm).toBeGreaterThan(SyncRPM + BreakerRPMMargin)
+    expect(after[1].state.Turbine.unitAuxBreaker).toBe(false)
+    expect(after[1].state.Turbine.speedMode).toBe("hold")
+    expect(after[1].state.Turbine.runUpPoint).toBe(SyncRPM)
   })
 
   test("goal: the speed leaves the window upwards and the unit aux breaker opens", () => {

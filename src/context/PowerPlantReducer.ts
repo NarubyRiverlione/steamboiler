@@ -3,7 +3,7 @@ import { deaeratorLevel, makeColdDeaerator } from "./Deaerator/DeaeratorTick"
 import { calculateBoilerPressure, calculateHeatingEnergy, calculateSteamInventory, waterMassOf } from "../utils/boilerCalculations"
 import { getBoilingPoint } from "../utils/steamTable"
 import { airMassOf, hotwellLevel, vapourPressureAt } from "../utils/condenserCalculation"
-import { isAboveMainSteamValveMinimum, generatorBreakerCloseRefusal, unitAuxBreakerCloseRefusal, loadSetpointRefusal, maxTurbineValvePosition, runUpPointRefusal, speedModeRefusal } from "../utils/turbineCalculations"
+import { isAboveMainSteamValveMinimum, isMwControlled, generatorBreakerCloseRefusal, unitAuxBreakerCloseRefusal, loadSetpointRefusal, maxTurbineValvePosition, runUpPointRefusal, speedModeRefusal } from "../utils/turbineCalculations"
 import PowerPlantAction from "./PowerPlantActions"
 import PowerPlantState, { BoilerState, CondenserState, DeaeratorState, TurbineState } from "./PowerPlantState"
 import PowerPlantTick from "./PowerPlantTick"
@@ -103,6 +103,7 @@ export const makeInitialState = (boilerStartVolume: number = CstBoiler.StartWate
   Turbine: {
     electricOutput: 0, // MW,
     loadSetpoint: 0, // MW
+    loadReference: 0, // MW
     bypassValvePosition: 0,
     bypassSteamFlowOut: 0,
     turbineValvePosition: 0,
@@ -306,9 +307,11 @@ const handlers: { [T in ActionType]: Handler<T> } = {
     withTurbine(state, {
       bypassValvePosition: clamp(state.Turbine.bypassValvePosition + payload.bypassValvePosition, 0, 1),
     }),
+  // While synchronised on the grid the MW controller owns the valve: every hand step is refused (#201); a trip still closes it.
   // Tripped, above the vacuum limit (ADR 0003) or at the overspeed limit (ADR 0040) the turbine may not take more steam: an
   // opening is refused, closing is always allowed; only a trip reset clears the flag (ADR 0043)
   ADJUST_STEAM_TURBINE_VALVE: (state, { payload }) => {
+    if (isMwControlled(state.Turbine)) return state
     const current: number = state.Turbine.turbineValvePosition
     const requested: number = clamp(current + payload.turbineValvePosition, 0, 1)
     if (requested > maxTurbineValvePosition(current, state.Condenser.pressure)) return state
@@ -351,8 +354,8 @@ const handlers: { [T in ActionType]: Handler<T> } = {
     })
   },
   // Allow closing the breaker if RPM is within the margin of sync speed; toggling a closed breaker opens it
-  // Whenever the breaker ends up open, the load and the load setpoint are 0 (ADR 0027)
-  // Closing enters Synchronised (PID on 3000 rpm); opening, by hand, returns to Free (#135)
+  // Whenever the breaker ends up open, the load, the load reference and the setpoint are 0 (ADR 0027)
+  // Closing enters Synchronised (the MW controller on the grid, #201); opening ends it in Hold at 3000 rpm (#135, #201)
   TOGGLE_GENERATOR_BREAKER: (state) => {
     if (!isSafetyBusLive(state)) return state
     const { generatorBreaker: wasClosed } = state.Turbine
@@ -366,6 +369,14 @@ const handlers: { [T in ActionType]: Handler<T> } = {
   //#endregion
 }
 
+// Hold at sync speed: a load rejection is caught by the speed controls (#135, #201, ADR 0027)
+const holdAtSync: Pick<TurbineState, "speedMode" | "runUpPoint" | "pidIntegralError" | "speedReference"> = {
+  speedMode: "hold",
+  runUpPoint: CstTurbine.SyncRPM,
+  pidIntegralError: 0,
+  speedReference: CstTurbine.SyncRPM,
+}
+
 // Back to Free: the integral is cleared and the reference follows the speed
 const freeAt = (rpm: number): Pick<TurbineState, "speedMode" | "pidIntegralError" | "speedReference"> => ({
   speedMode: "free",
@@ -375,11 +386,14 @@ const freeAt = (rpm: number): Pick<TurbineState, "speedMode" | "pidIntegralError
 
 // The one way a breaker opens, shared by the normal open and the local trip
 const openGridSupplyBreaker = (state: PowerPlantState): PowerPlantState => (state.gridSupplyBreaker ? { ...state, gridSupplyBreaker: false } : state)
-// With the unit aux breaker closed the generator goes on to carry the bus alone (house load operation): the governor stays in force and the tick sets the load
-const openGeneratorBreaker = (state: PowerPlantState): PowerPlantState =>
-  state.Turbine.unitAuxBreaker
-    ? withTurbine(state, { generatorBreaker: false, loadSetpoint: 0 })
-    : withTurbine(state, { generatorBreaker: false, electricOutput: 0, loadSetpoint: 0, ...freeAt(state.Turbine.rpm) })
+// With the unit aux breaker closed the generator goes on to carry the bus alone (house load operation): the governor stays in force and the tick sets the load.
+// Otherwise Synchronised ends in Hold at sync speed; Free (after a trip) stays Free (#201)
+const openGeneratorBreaker = (state: PowerPlantState): PowerPlantState => {
+  const opened: Partial<TurbineState> = { generatorBreaker: false, loadSetpoint: 0, loadReference: 0 }
+  if (state.Turbine.unitAuxBreaker) return withTurbine(state, opened)
+  const mode: Partial<TurbineState> = state.Turbine.speedMode === "synchronised" ? holdAtSync : {}
+  return withTurbine(state, { ...opened, electricOutput: 0, ...mode })
+}
 // With the generator breaker open the generator is unloaded when this opens: back to Free, like any breaker opened by hand (#135)
 const openUnitAuxBreaker = (state: PowerPlantState): PowerPlantState => {
   if (!state.Turbine.unitAuxBreaker) return state

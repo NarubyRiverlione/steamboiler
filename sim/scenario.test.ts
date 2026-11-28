@@ -219,6 +219,7 @@ describe("scenario registry", () => {
       "diesel-overload",
       "house-load-hold",
       "load-rejection",
+      "full-load-rejection",
       "house-load-short",
       "unit-aux-transfer",
     ])

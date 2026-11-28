@@ -207,6 +207,10 @@ const rows: Row[] = [
   { name: "toggleMainSteamValve", act: (c) => { c.toggleMainSteamValve(); }, expected: () => ({ "Turbine.mainSteamValve": false }) },
   {
     name: "adjustTurbineValve",
+    // in Free: while synchronised on the grid the MW controller owns the valve (#201)
+    prepare: (s) => {
+      s.Turbine.speedMode = "free"
+    },
     act: (c) => { c.adjustTurbineValve(-0.01); },
     expected: (s) => ({ "Turbine.turbineValvePosition": s.Turbine.turbineValvePosition - 0.01 }),
   },
@@ -216,6 +220,7 @@ const rows: Row[] = [
       s.Turbine.generatorBreaker = false
       s.Turbine.speedMode = "free"
       s.Turbine.speedReference = 1000
+      s.Turbine.pidIntegralError = 0.5
     },
     act: (c) => { c.setSpeedMode("hold"); },
     expected: (s) => ({ "Turbine.speedMode": "hold", "Turbine.speedReference": s.Turbine.runUpPoint, "Turbine.pidIntegralError": 0 }),
@@ -231,12 +236,21 @@ const rows: Row[] = [
   },
   {
     name: "toggleGeneratorBreaker",
+    // opening ends Synchronised in Hold at 3000 rpm (#201); the snapshot already aims at 3000
+    prepare: (s) => {
+      s.Turbine.pidIntegralError = 0.5
+      s.Turbine.electricOutput = 10
+      s.Turbine.loadSetpoint = 20
+      s.Turbine.loadReference = 15
+    },
     act: (c) => { c.toggleGeneratorBreaker(); },
-    expected: (s) => ({
+    expected: () => ({
       "Turbine.generatorBreaker": false,
-      "Turbine.speedMode": "free",
+      "Turbine.speedMode": "hold",
       "Turbine.pidIntegralError": 0,
-      "Turbine.speedReference": s.Turbine.rpm,
+      "Turbine.electricOutput": 0,
+      "Turbine.loadSetpoint": 0,
+      "Turbine.loadReference": 0,
     }),
   },
   { name: "toggleGridSupplyBreaker", act: (c) => { c.toggleGridSupplyBreaker(); }, expected: () => ({ gridSupplyBreaker: false }) },

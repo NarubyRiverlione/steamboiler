@@ -32,6 +32,19 @@ describe("the emergency power chain (#196)", () => {
     })
   })
 
+  // ADR 0027 (#201): the setpoint ignores commands, the MW controller keeps working toward the setpoint it last had
+  test("with the Vital bus dead the load setpoint is ignored and the load reference goes on ramping to the last setpoint", () => {
+    const { SyncRPM } = CstSimulation.CstTurbine
+    const onGrid: PowerPlantState = gridBack({
+      Turbine: { ...base.Turbine, generatorBreaker: true, rpm: SyncRPM, speedMode: "synchronised", loadSetpoint: 50, loadReference: 10 },
+    })
+    expect(isVitalBusLive(onGrid)).toBe(false)
+    expect(powerPlantReducer(onGrid, { type: "SET_LOAD_SETPOINT", payload: { loadSetpoint: 0 } })).toBe(onGrid)
+    const ticked: PowerPlantState = PowerPlantTick(onGrid)
+    expect(ticked.Turbine.loadReference).toBeGreaterThan(10)
+    expect(ticked.Turbine.loadSetpoint).toBe(50)
+  })
+
   describe("the Safety bus", () => {
     test("is live through Vital→Safety from a live Vital bus", () => {
       expect(isSafetyBusLive(base)).toBe(true)
@@ -188,12 +201,13 @@ describe("the emergency power chain (#196)", () => {
       ...base,
       Turbine: { ...base.Turbine, generatorBreaker: true, electricOutput: 30, loadSetpoint: 30, speedMode: "synchronised" },
     }
-    test("opens the generator breaker; load and setpoint 0, speed mode Free", () => {
+    test("opens the generator breaker; load and setpoint 0, Synchronised ends in Hold at 3000 rpm (#201)", () => {
       const { Turbine } = powerPlantReducer(carrying, { type: "LOCAL_TRIP_GENERATOR_BREAKER" })
       expect(Turbine.generatorBreaker).toBe(false)
       expect(Turbine.electricOutput).toBe(0)
       expect(Turbine.loadSetpoint).toBe(0)
-      expect(Turbine.speedMode).toBe("free")
+      expect(Turbine.speedMode).toBe("hold")
+      expect(Turbine.runUpPoint).toBe(CstSimulation.CstTurbine.SyncRPM)
     })
     test("opens the grid supply breaker", () => {
       expect(powerPlantReducer(carrying, { type: "LOCAL_TRIP_GRID_SUPPLY_BREAKER" }).gridSupplyBreaker).toBe(false)

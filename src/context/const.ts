@@ -102,10 +102,12 @@ export const CstSimulation = {
     PID_Kd: 0.0005, // Derivative gain
 
     // Phase 4: Generator breaker constants
-    BreakerRPMMargin: 2, // Allow ±2 RPM from SyncRPM for breaker operation
+    BreakerRPMMargin: 2, // ±2 RPM from SyncRPM: both breakers close inside it; only the unit aux breaker auto-opens outside it (#189, #201)
 
-    // Generator load (#71, ADR 0027): a constant-power resisting torque on the shaft
+    // Generator load (#71, ADR 0027): the load reference ramps at LoadRate on the grid (#201); in house load operation the load is a resisting torque
     LoadRate: 0.03, // share of rated output per minute, up and down (sourced from coal units, docs/research/2026-11-generator-load-rate.md)
+    // MW controller (#201, ADR 0027): pure integral on the turbine valve while synchronised; valve pu/s per pu of rated output error
+    MwControllerKi: 0.05, // a 20 s reset (sourced 0.005-0.2, IEEE PES-TR1 LCFB1, NERC 2019; design-basis.md)
     LoadSetpointLimit: 200, // MW: top of the 180-200 MWe class the utilities are sized for, so the steam limits the load, not the setpoint (design-basis.md)
   },
 }

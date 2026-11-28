@@ -125,7 +125,7 @@ describe("the unit aux breaker (#189, ADR 0053)", () => {
       expect(PowerPlantTick(plant({ grid: true, unitAux: false, generator: false })).Turbine.electricOutput).toBe(0)
     })
 
-    test("the unit aux breaker auto-opens when the speed leaves the window, like the generator breaker", () => {
+    test("the unit aux breaker auto-opens when the speed leaves the window (the generator breaker no longer does, #201)", () => {
       const out: PowerPlantState = plant({ grid: false, unitAux: true, generator: false }, SyncRPM + BreakerRPMMargin + 5)
       const ticked: PowerPlantState = PowerPlantTick(out)
       expect(ticked.Turbine.unitAuxBreaker).toBe(false)

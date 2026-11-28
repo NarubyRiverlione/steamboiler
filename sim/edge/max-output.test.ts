@@ -6,78 +6,74 @@ import { maxOutput } from "../scenarios/max-output"
 import { PressureHoldSettings } from "../scenarios/pressure-hold"
 
 const { CstBoiler, CstCondenser, CstTurbine } = CstSimulation
-const GasLimitMW = 146 // measured: full gas first reached at about 146 MW and 133 kg/s, at 165 bar, with the superheater and the extraction heater (design-basis.md, #113)
-const MaxOutputMW = 166 // measured: the load carried when the breaker opens, living off the boiler's stored heat
+const GasLimitMW = 146 // measured: full gas first reached at about 147 MW and 135 kg/s, at 165 bar, with the superheater and the extraction heater (design-basis.md, #113)
+const PeakOutputMW = 162 // measured (#201): the output when the valve reaches fully open, living off the boiler's stored heat
+const SustainedMW = 144 // measured (#201): what full gas carries with the valve fully open once the pressure has slid down (143 to 146 MW)
+const SlidPressure = 115 // bar, measured (#201): where the pressure settles with full gas and the valve fully open (114 to 116 bar)
+const SteadyFrom = 2400 // s: the pressure has settled by then
 
+// Stiff grid (#201, ADR 0027): the breaker no longer opens on a speed sag. The MW controller opens the valve fully, the
+// pressure slides until the steam full gas makes matches what the open valve passes, and the output settles at the gas limit.
 describe("max-output", () => {
-  // every tick, so the breaker opening can be pinned to one tick
   const { samples } = runChecked(maxOutput, { sampleEvery: CstSimulation.DeltaTime })
-  const opened: number = samples.findIndex((s) => s.time > 1 && !s.state.Turbine.generatorBreaker)
-  const carrying = samples.slice(0, opened)
-  const before = samples[opened - 1].state
-  const at = samples[opened].state
-  const after = samples.slice(opened)
+  const fullGas: number = samples.findIndex((s) => s.state.Boiler.gasFlow >= CstBoiler.MaxGasFlow)
+  const fullValve: number = samples.findIndex((s) => s.state.Turbine.turbineValvePosition === 1)
+  const steady = samples.filter((s) => s.time >= SteadyFrom)
 
-  test("the valve opens fully only at the top of the output: past what full gas carries, near rated output", () => {
-    const full = carrying.find((s) => s.state.Turbine.turbineValvePosition === 1)
-    expect(full?.state.Turbine.electricOutput).toBeGreaterThan(GasLimitMW)
-    expect(full?.state.Turbine.electricOutput).toBeGreaterThan(0.95 * ratedOutputMW)
+  test("the grid holds the speed and the breaker never opens, whatever the steam", () => {
+    for (const { state } of samples) {
+      expect(state.Turbine.generatorBreaker).toBe(true)
+      expect(state.Turbine.rpm).toBe(CstTurbine.SyncRPM)
+      expect(state.Turbine.turbineTripped).toBe(false)
+    }
   })
 
-  test("the gas is the limit: full gas is reached before the valve is full, near the rated flow, and pressure then sags a little", () => {
-    const fullGas = carrying.findIndex((s) => s.state.Boiler.gasFlow >= CstBoiler.MaxGasFlow)
-    const fullValve = carrying.findIndex((s) => s.state.Turbine.turbineValvePosition === 1)
+  test("the gas is the limit: full gas is reached before the valve is full, near the rated flow and at the pressure target", () => {
     expect(fullGas).toBeGreaterThan(0)
     expect(fullGas).toBeLessThan(fullValve)
-    expect(carrying[fullGas].state.Turbine.electricOutput).toBeCloseTo(GasLimitMW, -1)
-    // RatedSteamFlow is measured, so the test fails if the plant drifts from it (ADR 0030). The gas reaches full a few
-    // seconds later than when it jumped (#15), with the load still climbing, so the flow is read about 1 kg/s higher
-    expect(
-      Math.abs(carrying[fullGas].state.Turbine.turbineSteamFlowOut - CstTurbine.RatedSteamFlow),
-    ).toBeLessThan(3)
-    expect(
-      Math.abs(carrying[fullGas].state.Boiler.pressure - PressureHoldSettings.Target),
-    ).toBeLessThanOrEqual(PressureHoldSettings.Band)
-    // the sag is only a bar or two: the valve (200 kg/s) is nearly full at the rated flow (ADR 0031)
-    expect(carrying[carrying.length - 1].state.Boiler.pressure).toBeLessThan(PressureHoldSettings.Target - 1)
+    expect(samples[fullGas].state.Turbine.electricOutput).toBeCloseTo(GasLimitMW, -1)
+    // RatedSteamFlow is measured, so the test fails if the plant drifts from it (ADR 0030)
+    expect(Math.abs(samples[fullGas].state.Turbine.turbineSteamFlowOut - CstTurbine.RatedSteamFlow)).toBeLessThan(3)
+    expect(Math.abs(samples[fullGas].state.Boiler.pressure - PressureHoldSettings.Target)).toBeLessThanOrEqual(PressureHoldSettings.Band)
   })
 
-  test("the most the plant carries is the load when the valve is fully open and the pressure has sagged, about 166 MW", () => {
-    expect(before.Turbine.electricOutput).toBeCloseTo(MaxOutputMW, -1)
-    expect(before.Turbine.electricOutput).toBeGreaterThan(GasLimitMW)
-    expect(before.Turbine.turbineValvePosition).toBe(1)
-    expect(before.Boiler.gasFlow).toBe(CstBoiler.MaxGasFlow)
+  test("the valve opens fully only at the top of the output, near rated output, living off the stored heat", () => {
+    const atFull = samples[fullValve].state.Turbine.electricOutput
+    expect(atFull).toBeCloseTo(PeakOutputMW, -1)
+    expect(atFull).toBeGreaterThan(0.95 * ratedOutputMW)
+    expect(Math.max(...samples.map((s) => s.state.Turbine.electricOutput))).toBeLessThan(PeakOutputMW + 2)
   })
 
-  test("pressure holds its band until full gas, and the vacuum holds its limit while the load climbs", () => {
-    const fullGas = carrying.findIndex((s) => s.state.Boiler.gasFlow >= CstBoiler.MaxGasFlow)
-    // the let-down steam of the deaerator (up to 27 kg/s at partial load, #119) is a draw the gas hold does not see coming:
-    // the pressure dips up to 3 bar (6.05 bar measured at 167 s since the 50% deaerator fill leaves the hotwell at 78% in the snapshot instead of 56%, 4.7 before; #113: the superheater takes its heat from the first kg of steam, before the gas catches up) past the band while the gas catches up
-    for (const { state } of carrying.slice(0, fullGas))
-      expect(Math.abs(state.Boiler.pressure - PressureHoldSettings.Target)).toBeLessThanOrEqual(
-        PressureHoldSettings.Band + 6, // 7.83 bar measured: the gland steam moved the snapshot to another phase of the pressure hold's gas oscillation (1768 against 1560 L/s at the start), the plant is otherwise unchanged (#147)
-      )
-    for (const { state } of carrying) expect(state.Condenser.pressure).toBeLessThan(CstCondenser.VacuumLimit)
-  })
-
-  test("the breaker opens on the speed sag and the load and setpoint drop to 0 on that tick", () => {
-    expect(at.Turbine.rpm).toBeLessThan(CstTurbine.SyncRPM - CstTurbine.BreakerRPMMargin)
-    expect(at.Turbine.electricOutput).toBe(0)
-    expect(at.Turbine.loadSetpoint).toBe(0)
-  })
-
-  test("after the load rejection Hold brings the speed back below the overspeed limit", () => {
-    expect(Math.max(...after.map((s) => s.state.Turbine.rpm))).toBeLessThan(CstTurbine.MaxRPM)
+  test("the MW controller saturates at a fully open valve: the reference runs on to the setpoint, the output stays behind", () => {
+    for (const { state } of samples.slice(fullValve)) expect(state.Turbine.turbineValvePosition).toBe(1)
     const end = samples[samples.length - 1].state
-    expect(end.Turbine.speedMode).toBe("hold")
-    expect(Math.abs(end.Turbine.rpm - CstTurbine.SyncRPM)).toBeLessThanOrEqual(CstTurbine.BreakerRPMMargin)
+    expect(end.Turbine.loadReference).toBe(CstTurbine.LoadSetpointLimit)
+    expect(end.Turbine.electricOutput).toBeLessThan(end.Turbine.loadReference - 50)
   })
 
-  test("the steam the turbine no longer takes lifts the relief valve, which keeps pressure below design", () => {
-    expect(before.Boiler.reliefLifts).toBe(0)
-    expect(samples[samples.length - 1].state.Boiler.reliefLifts).toBeGreaterThan(0)
-    expect(Math.max(...samples.map((s) => s.state.Boiler.pressure))).toBeLessThanOrEqual(
-      CstBoiler.DesignPressure,
-    )
+  test("no pressure limiter: the pressure slides to about 115 bar and settles there at full gas, above the low-pressure closure", () => {
+    for (const { state } of steady) {
+      expect(state.Boiler.pressure).toBeCloseTo(SlidPressure, -1)
+      expect(state.Boiler.pressure).toBeGreaterThan(CstTurbine.MainSteamValveMinimumPressure)
+      expect(state.Boiler.gasFlow).toBe(CstBoiler.MaxGasFlow)
+      expect(state.Turbine.mainSteamValve).toBe(true)
+    }
+  })
+
+  test("the most the plant carries sustained is about 144 MW", () => {
+    for (const { state } of steady) expect(Math.abs(state.Turbine.electricOutput - SustainedMW)).toBeLessThan(3)
+  })
+
+  test("pressure holds its band until full gas, and the vacuum holds its limit throughout", () => {
+    // the let-down steam of the deaerator (up to 27 kg/s at partial load, #119) is a draw the gas hold does not see coming:
+    // the pressure dips past the band while the gas catches up (7.83 bar measured before #201, #147)
+    for (const { state } of samples.slice(0, fullGas))
+      expect(Math.abs(state.Boiler.pressure - PressureHoldSettings.Target)).toBeLessThanOrEqual(PressureHoldSettings.Band + 6)
+    for (const { state } of samples) expect(state.Condenser.pressure).toBeLessThan(CstCondenser.VacuumLimit)
+  })
+
+  test("with no load rejection the relief valve never lifts and the pressure stays below design", () => {
+    expect(samples[samples.length - 1].state.Boiler.reliefLifts).toBe(0)
+    expect(Math.max(...samples.map((s) => s.state.Boiler.pressure))).toBeLessThanOrEqual(CstBoiler.DesignPressure)
   })
 })

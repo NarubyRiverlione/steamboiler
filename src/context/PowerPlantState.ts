@@ -59,8 +59,9 @@ export type CondenserState = {
 }
 export type SpeedMode = "free" | "rampUp" | "hold" | "synchronised" // Free: operator moves the valve; Ramp up, Hold and Synchronised: the PID does (ADR 0021); Synchronised is entered by closing the breaker, never chosen (#135)
 export type TurbineState = {
-  electricOutput: number // MW, the load the generator carries (an input to the shaft balance, ADR 0027)
-  loadSetpoint: number // MW, the operator's load target; the load moves toward it at LoadRate
+  electricOutput: number // MW: on the grid the steam's shaft power less the loss, x efficiency, negative when motoring (#201); in house load operation the auxiliary load, a resisting torque (ADR 0027)
+  loadSetpoint: number // MW, the operator's load target; the load reference moves toward it at LoadRate
+  loadReference: number // MW, the setpoint ramped at LoadRate: what the MW controller makes the output follow (#201)
   bypassValvePosition: number // 0-1 (0-100%) open
   bypassSteamFlowOut: number // kg/s
   turbineValvePosition: number // 0-1 (0-100%) open

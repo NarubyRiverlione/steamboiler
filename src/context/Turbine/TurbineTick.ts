@@ -6,9 +6,12 @@ import {
   isAboveVacuumLimit,
   isAtOverspeed,
   isAtSyncSpeed,
+  isMwControlled,
   isWithinHoldWindow,
   loadAfter,
   maxTurbineValvePosition,
+  mwControllerValveStep,
+  syncOutputMW,
 } from "../../utils/turbineCalculations"
 import { shaftDropWithExtraction } from "../../utils/extractionHeater"
 import { OilState, SpeedMode, TurbineState } from "../PowerPlantState"
@@ -21,7 +24,8 @@ const SecondsPerMinute = 60
 
 /**
  * turbineTick - Updates the turbine state for each simulation tick.
- * Includes RPM calculation with the generator load, automatic valve control and the generator breaker.
+ * With the generator breaker closed the grid holds the speed at sync speed, the output comes from the steam and the MW
+ * controller moves the valve (#201, ADR 0027); with it open the shaft is free and the speed controls move the valve.
  *
  * @param turbineState - The current turbine state.
  * @param boilerPressure - The current boiler pressure.
@@ -46,31 +50,24 @@ function TurbineTick(
   // Above the vacuum limit (ADR 0003) or at the overspeed limit (ADR 0040) an open valve trips
   if (isTripCondition(newRPM, condenserPressure) && turbineState.turbineValvePosition > 0) return { ...ticked, ...turbineTrip }
 
-  return { ...ticked, ...speedControlTick(turbineState, newRPM, connected, condenserPressure, rollPermissive) }
+  const maxPosition: number =
+    turbineState.turbineTripped || !rollPermissive ? turbineState.turbineValvePosition : maxTurbineValvePosition(turbineState.turbineValvePosition, condenserPressure)
+  if (isMwControlled(ticked)) return { ...ticked, turbineValvePosition: mwControllerValve(ticked, maxPosition) }
+  return { ...ticked, ...speedControlTick(turbineState, newRPM, connected, maxPosition) }
 }
+
+// MW controller (#201): the valve moves toward the load reference, never past maxPosition; it holds with the main steam valve closed
+const mwControllerValve = ({ mainSteamValve, turbineValvePosition, loadReference, electricOutput }: TurbineState, maxPosition: number): number =>
+  mainSteamValve ? Math.max(0, Math.min(maxPosition, turbineValvePosition + mwControllerValveStep(loadReference, electricOutput))) : turbineValvePosition
 
 // True above the vacuum limit (ADR 0003) or at the overspeed limit (ADR 0040)
 const isTripCondition = (rpm: number, condenserPressure: number): boolean =>
   isAboveVacuumLimit(condenserPressure) || isAtOverspeed(rpm)
 
-// The load on the shaft this tick: the setpoint ramp with the generator breaker closed, the auxiliary load in the island, else none
-function shaftLoad(turbine: TurbineState, auxiliaryLoad: number): number {
-  if (turbine.generatorBreaker) return loadAfter(turbine.electricOutput, turbine.loadSetpoint)
-  return turbine.unitAuxBreaker ? auxiliaryLoad : 0
-}
-
-// Both breakers auto-open when the new speed leaves the sync window (ADR 0027, #189)
-const breakersAfter = (turbine: TurbineState, rpm: number): Pick<TurbineState, "generatorBreaker" | "unitAuxBreaker"> => ({
-  generatorBreaker: turbine.generatorBreaker && isAtSyncSpeed(rpm),
-  unitAuxBreaker: turbine.unitAuxBreaker && isAtSyncSpeed(rpm),
-})
-
 type ShaftTick = { ticked: TurbineState; newRPM: number; connected: boolean }
 
 // The shaft and the generator for one tick: the enthalpy drop (less what the extraction steam no longer does after the tap)
-// gives the shaft power; the load the generator carries moves toward the setpoint (breaker closed only) and is a resisting
-// torque on the shaft, never derived from the steam flow (ADR 0027). With the generator breaker open and the unit aux breaker closed (house load operation, the island) it is the auxiliary load,
-// stepped at once (#182, #189). Both breakers auto-open outside the sync margin and the load drops with it.
+// gives the shaft power. On the grid (generator breaker closed) the speed is held; off it the shaft is free (ADR 0027).
 function shaftTick(
   turbineState: TurbineState,
   boilerPressure: number,
@@ -86,34 +83,49 @@ function shaftTick(
     extractionFlow,
     steamTemperature,
   )
-  const load: number = shaftLoad(turbineState, auxiliaryLoad)
-  const newRPM: number = calculateRPM(turbineState.rpm, turbineState.turbineSteamFlowOut, enthalpyDrop, load)
-  const { generatorBreaker, unitAuxBreaker } = breakersAfter(turbineState, newRPM)
-  const connected: boolean = generatorBreaker || unitAuxBreaker
+  return turbineState.generatorBreaker ? gridTick(turbineState, enthalpyDrop) : freeShaftTick(turbineState, enthalpyDrop, auxiliaryLoad)
+}
+
+// Stiff grid (#201): the shaft runs at exactly sync speed, the swing equation is not solved; the output is the steam's shaft
+// power less the loss, negative when motoring. The breaker has no speed auto-open; the load reference ramps toward the setpoint.
+function gridTick(turbineState: TurbineState, enthalpyDrop: number): ShaftTick {
   const ticked: TurbineState = {
     ...turbineState,
-    electricOutput: connected ? load : 0,
-    loadSetpoint: generatorBreaker ? turbineState.loadSetpoint : 0,
+    rpm: CstTurbine.SyncRPM,
+    electricOutput: syncOutputMW(turbineState.turbineSteamFlowOut, enthalpyDrop),
+    loadReference: loadAfter(turbineState.loadReference, turbineState.loadSetpoint),
+  }
+  return { ticked, newRPM: CstTurbine.SyncRPM, connected: true }
+}
+
+// The free shaft: in house load operation (unit aux breaker closed, #182, #189) the auxiliary load is a resisting torque,
+// stepped at once; the unit aux breaker auto-opens outside the sync margin and the load drops with it
+function freeShaftTick(turbineState: TurbineState, enthalpyDrop: number, auxiliaryLoad: number): ShaftTick {
+  const load: number = turbineState.unitAuxBreaker ? auxiliaryLoad : 0
+  const newRPM: number = calculateRPM(turbineState.rpm, turbineState.turbineSteamFlowOut, enthalpyDrop, load)
+  const unitAuxBreaker: boolean = turbineState.unitAuxBreaker && isAtSyncSpeed(newRPM)
+  const ticked: TurbineState = {
+    ...turbineState,
+    electricOutput: unitAuxBreaker ? load : 0,
+    loadSetpoint: 0,
+    loadReference: 0,
     rpm: newRPM,
-    generatorBreaker,
     unitAuxBreaker,
   }
-  return { ticked, newRPM, connected }
+  return { ticked, newRPM, connected: unitAuxBreaker }
 }
 
 // The Ramp up / Hold PID may move the valve, never past the cap; while tripped it may not open (only a trip reset clears the flag, ADR 0043).
-// A breaker that auto-opened this tick ends Synchronised in Hold at sync speed, so the governor survives a load rejection (#135)
+// The unit aux breaker auto-opening this tick (house load operation) ends Synchronised in Hold at sync speed, so the governor survives a load rejection (#135)
 function speedControlTick(
   turbineState: TurbineState,
   newRPM: number,
   connected: boolean,
-  condenserPressure: number,
-  rollPermissive: boolean,
+  maxPosition: number,
 ): Pick<TurbineState, "runUpPoint"> & SpeedControl {
-  const { turbineValvePosition: currentPosition, turbineTripped } = turbineState
   const lostSync: boolean = turbineState.speedMode === "synchronised" && !connected
   const control: TurbineState = lostSync ? { ...turbineState, speedMode: "hold", runUpPoint: CstTurbine.SyncRPM } : turbineState
-  const pid = updateTurbineValve(control, newRPM, turbineTripped || !rollPermissive ? currentPosition : maxTurbineValvePosition(currentPosition, condenserPressure))
+  const pid = updateTurbineValve(control, newRPM, maxPosition)
   return { runUpPoint: control.runUpPoint, ...pid }
 }
 

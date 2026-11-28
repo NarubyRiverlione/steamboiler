@@ -18,6 +18,9 @@ export const isWithinHoldWindow = (rpm: number, runUpPoint: number): boolean =>
 // The generator is connected while the generator breaker (the grid) or the unit aux breaker (the island) is closed (#189)
 export const isGeneratorConnected = ({ generatorBreaker, unitAuxBreaker }: TurbineState): boolean => generatorBreaker || unitAuxBreaker
 
+// The MW controller owns the valve while synchronised on the grid; in house load operation the speed PID does (#201)
+export const isMwControlled = ({ generatorBreaker, speedMode }: TurbineState): boolean => generatorBreaker && speedMode === "synchronised"
+
 // With a breaker closed (Synchronised, or the window after a trip) no speed mode or run-up point may be chosen (#135)
 const BreakerClosedRefusal = "Generator synchronised: open the breaker to change the speed mode"
 
@@ -95,18 +98,25 @@ export function shaftWorkFraction(rpm: number): number {
   return Math.max(0, Math.min(1, speedRatio * (2 - speedRatio)))
 }
 
-/** Rated electric output in MW (152.4 since #113): it sizes the shaft and is the base of the load rate. */
+/** Rated electric output in MW (152.4 since #113): it sizes the shaft, is the base of the load rate and the per-unit base of the MW controller. */
 export const ratedOutputMW: number = ratedOutput / 1e6
 
-// Load setpoint step per tick in MW: the load moves at one fixed rate, up and down (ADR 0027)
+// Load reference step per tick in MW: the reference moves at one fixed rate, up and down (ADR 0027, #201)
 const loadStepPerTick: number = (CstTurbine.LoadRate * ratedOutputMW * CstSimulation.DeltaTime) / 60
 
-/** The load after one tick of moving toward the setpoint at the load rate; never overshoots it. */
+/** The load reference after one tick of moving toward the setpoint at the load rate; never overshoots it. */
 export function loadAfter(load: number, loadSetpoint: number): number {
   return load < loadSetpoint
     ? Math.min(loadSetpoint, load + loadStepPerTick)
     : Math.max(loadSetpoint, load - loadStepPerTick)
 }
+
+/**
+ * The MW controller's valve step for one tick (#201, ADR 0027): pure integral, Ki x the error in pu of the rated output,
+ * no proportional term and no transducer lag. The valve position is the integral, so it is bumpless from the position at the close.
+ */
+export const mwControllerValveStep = (loadReference: number, electricOutput: number): number =>
+  (CstTurbine.MwControllerKi * (loadReference - electricOutput) * CstSimulation.DeltaTime) / ratedOutputMW
 
 // Why the load setpoint cannot be set, or undefined when it can: only with the breaker closed, in any speed mode.
 // The reducer refuses on it and the UI shows it on the disabled control.
@@ -138,16 +148,30 @@ const noLoadPower: number =
 const lossCoefficient: number = noLoadPower / syncSpeed ** 3
 
 /**
+ * Electric output in MW at sync speed on the stiff grid (#201, ADR 0027): the steam's shaft power less the shaft loss at
+ * 3000 rpm (the no-load power), x generator efficiency. Negative with too little steam: the generator motors.
+ *
+ * @param steamFlow - The steam flow through the turbine in kg/s
+ * @param enthalpyDrop - The drop that does work in kJ/kg
+ * @returns The electric output in MW
+ */
+export function syncOutputMW(steamFlow: number, enthalpyDrop: number): number {
+  const shaftPower: number = Math.max(0, steamFlow * enthalpyDrop * JPerKJ * CstTurbine.IsentropicEfficiency)
+  return ((shaftPower - noLoadPower) * CstTurbine.GeneratorEfficiency) / 1e6
+}
+
+/**
  * Calculates the RPM of the turbine after one tick from the shaft power the steam delivers.
  * Shaft power P = flow x enthalpy drop x isentropic efficiency (W). Torque follows T = (P / ω_s)(2 − ω / ω_s):
  * twice the sync-speed torque at standstill and no division by zero. Losses take torque k·ω² (power ∝ ω³),
  * calibrated so the no-load flow holds sync speed. J·dω/dt = T − k·ω² − T_load, with J derived from H (ADR 0021).
- * The generator load is a constant power: T_load = (load / generator efficiency) / ω (ADR 0027).
+ * The generator load is a constant power: T_load = (load / generator efficiency) / ω (ADR 0027). Used with the generator
+ * breaker open only (house load operation); on the grid the speed is held and the output is syncOutputMW (#201).
  *
  * @param currentRPM - The current RPM of the turbine
  * @param steamFlow - The steam flow through the turbine in kg/s
  * @param enthalpyDrop - Isentropic enthalpy drop from boiler to condenser pressure in kJ/kg
- * @param loadMW - The electric load the generator carries in MW (0 with the breaker open)
+ * @param loadMW - The electric load the generator carries in MW: the auxiliary load in house load operation, else 0
  * @returns The new RPM value
  */
 export function calculateRPM(currentRPM: number, steamFlow: number, enthalpyDrop: number, loadMW = 0): number {
