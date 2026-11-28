@@ -5,7 +5,6 @@ import { makeInitialState, powerPlantReducer } from "./PowerPlantReducer"
 import PowerPlantState from "./PowerPlantState"
 import PowerPlantTick from "./PowerPlantTick"
 import { netOutputOf } from "./AuxiliaryLoad"
-import { loadAfter } from "../utils/turbineCalculations"
 
 const cold: PowerPlantState = makeInitialState()
 
@@ -93,12 +92,15 @@ describe("the auxiliary bus (#141)", () => {
       expect(ticked.Turbine.loadSetpoint).toBe(0)
     })
 
-    test("closing the generator breaker in the island ties it to the grid: the load then moves toward the setpoint at the load rate", () => {
+    test("closing the generator breaker in the island ties it to the grid: the speed is held and the output comes from the steam (#201)", () => {
       const opened: PowerPlantState = PowerPlantTick(powerPlantReducer(tied(60), { type: "TOGGLE_GENERATOR_BREAKER" }))
       const closed: PowerPlantState = powerPlantReducer({ ...opened, Turbine: { ...opened.Turbine, rpm: HighInWindow } }, { type: "TOGGLE_GENERATOR_BREAKER" })
       expect(closed.Turbine.generatorBreaker).toBe(true)
       const next: PowerPlantState = PowerPlantTick(closed)
-      expect(next.Turbine.electricOutput).toBeCloseTo(loadAfter(opened.Turbine.electricOutput, 0), 9)
+      expect(next.Turbine.rpm).toBe(CstSimulation.CstTurbine.SyncRPM)
+      // no steam through the turbine: the generator motors
+      expect(next.Turbine.electricOutput).toBeLessThan(0)
+      expect(next.Turbine.unitAuxBreaker).toBe(true)
     })
 
     test("closing the grid supply breaker in the island opens the unit aux breaker and unloads the generator", () => {

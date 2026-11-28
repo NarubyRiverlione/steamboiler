@@ -92,6 +92,7 @@
   "Turbine": {
     "electricOutput": 0,
     "loadSetpoint": 0,
+    "loadReference": 0,
     "bypassValvePosition": 0.05,
     "bypassSteamFlowOut": 11.478859360052637,
     "turbineValvePosition": 0.01749596827298619,

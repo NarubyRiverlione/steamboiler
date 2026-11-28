@@ -57,19 +57,31 @@ The steam flow through the turbine valve or the bypass when fully open at workin
 _Avoid_: Max steam removal, rated steam flow
 
 **Electric output**:
-The power the generator delivers to the grid, in MW: the load it carries. It is an input to the shaft, not a result of the steam flow, and is 0 MW with the breaker open or at the no-load flow.
+The power the generator delivers, in MW. On the grid it comes from the steam: the shaft power less the shaft loss at sync speed, times the generator efficiency, 0 MW at the no-load flow and below zero when motoring. In house load operation it is the auxiliary load the generator carries; with both breakers open it is 0 MW.
 _Avoid_: Power, electricity, MW readout
 
 **Load**:
-The electric power the generator carries, a resisting torque on the shaft. More load slows the shaft, so the Hold mode opens the valve and takes more steam.
+The electric power the generator carries. On the grid the speed is held and the load is what the steam makes (the electric output); in house load operation it is a resisting torque on the free shaft, so more load slows it and the hold controller opens the valve.
 _Avoid_: Demand, consumption, shaft load, generator torque
 
 **Load setpoint**:
-The load the operator asks for, in MW, from 0 up to the load setpoint limit, above the rated output. Only settable with the breaker closed. The load moves toward it at the load rate. The Generation page shows it as the outlined needle of the load dial, beside the solid needle of the actual load, and the load knob sets it.
+The load the operator asks for, in MW, from 0 up to the load setpoint limit, above the rated output. Only settable with the breaker closed. The load reference moves toward it at the load rate. The Generation page shows it as the outlined needle of the load dial, beside the solid needle of the actual load, and the load knob sets it.
 _Avoid_: Net demand, demand, target load
 
 **Load rate**:
-The rate at which the load moves toward the load setpoint: 3% of the rated output per minute, up and down. When the breaker opens the load is lost at once, whatever the load rate.
+The rate at which the load reference moves toward the load setpoint: 3% of the rated output per minute, up and down. When the breaker opens the load is lost at once, whatever the load rate.
+
+**Load reference**:
+The load setpoint ramped at the load rate, in MW: what the MW controller makes the electric output follow. 0 with the generator breaker open. The Generation page shows it beside the generator load.
+_Avoid_: Load target, ramped setpoint, demand
+
+**MW controller**:
+The controller that moves the turbine valve while the generator is synchronised on the grid, toward the load reference. Pure integral: the valve moves at a speed in proportion to the MW error, with a 20 s reset, from where it was at the close up to fully open. It replaces the speed controller on the grid; hand steps of the turbine valve are refused while it owns the valve.
+_Avoid_: Load controller, governor, MW PID
+
+**Motoring**:
+The generator on the grid taking power instead of giving it: too little steam to cover the shaft loss, so the grid turns the shaft and the electric output reads below zero (5.0 MW in with the valve shut). Reverse power protection is the relay that ends it.
+_Avoid_: Reverse load, negative generation
 _Avoid_: Ramp rate (that is the run-up rate), load ramp
 
 **Generator breaker**:
@@ -166,11 +178,11 @@ The speed mode for every start: the turbine valve moves automatically so the tur
 _Avoid_: Run-up mode, auto start
 
 **Hold mode**:
-The speed mode that keeps the turbine at the selected run-up point by moving the turbine valve. It engages only within ±5 rpm of that point, and never takes the turbine to a new speed. It is also the mode that adds steam when electrical load is added to the shaft.
+The speed mode that keeps the turbine at the selected run-up point by moving the turbine valve. It engages only within ±5 rpm of that point, and never takes the turbine to a new speed. It is also the mode that adds steam when the auxiliary load is added to the free shaft in house load operation, and the one a load rejection ends in.
 _Avoid_: Autopilot, speed hold, cruise
 
 **Synchronised mode**:
-The speed mode the turbine is in while the generator breaker is closed. It keeps the turbine at sync speed like hold mode at 3000 rpm, and the operator cannot choose another speed mode or run-up point while it lasts. Closing the breaker enters it; opening the last closed breaker (generator or unit aux) or a turbine trip ends it, back to free mode. It holds during house load operation too.
+The speed mode the turbine is in while a breaker ties the generator to a load. On the grid the speed is held at 3000 rpm and the MW controller moves the valve; in house load operation it keeps the turbine at sync speed like hold mode at 3000 rpm. The operator cannot choose another speed mode or run-up point while it lasts. Closing the breaker enters it; opening the generator breaker (with the unit aux breaker open) or the unit aux breaker's auto-open ends it in hold mode at 3000 rpm, opening the unit aux breaker by hand ends it in free mode, and a turbine trip ends it in free mode. It holds when the generator breaker opens with the unit aux breaker closed.
 _Avoid_: Grid mode, sync hold
 
 **Run-up point**:

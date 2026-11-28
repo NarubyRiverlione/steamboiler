@@ -530,14 +530,43 @@ describe("powerPlantReducer", () => {
           expect(reduce({ type: "SELECT_RUN_UP_POINT", payload: { runUpPoint } }, closedState)).toBe(closedState)
         })
 
-        test("opening by hand returns to Free, the integral cleared and the reference on the rpm", () => {
-          const opened = toggle({ ...closedState, Turbine: { ...closedState.Turbine, pidIntegralError: 7 } })
-          expect([opened.generatorBreaker, opened.speedMode, opened.pidIntegralError, opened.speedReference]).toEqual([
+        // A load rejection (#201, ADR 0027): the speed controls take over at sync speed, the shaft is free from the next tick
+        test("opening by hand ends Synchronised in Hold at 3000 rpm, the integral cleared", () => {
+          const opened = toggle({ ...closedState, Turbine: { ...closedState.Turbine, pidIntegralError: 7, runUpPoint: 1500 } })
+          expect([opened.generatorBreaker, opened.speedMode, opened.pidIntegralError, opened.speedReference, opened.runUpPoint]).toEqual([
             false,
-            "free",
+            "hold",
             0,
-            closedState.Turbine.rpm,
+            CstTurbine.SyncRPM,
+            CstTurbine.SyncRPM,
           ])
+        })
+
+        test("opening by hand in Free (after a trip) stays in Free", () => {
+          const tripped: PowerPlantState = { ...closedState, Turbine: { ...closedState.Turbine, speedMode: "free", turbineTripped: true } }
+          expect(toggle(tripped).speedMode).toBe("free")
+        })
+
+        describe("hand valve steps (#201)", () => {
+          const step = (delta: number, state: PowerPlantState): PowerPlantState =>
+            reduce({ type: "ADJUST_STEAM_TURBINE_VALVE", payload: { turbineValvePosition: delta } }, state)
+          // oil on the header and a good vacuum, so only the MW controller can refuse an opening
+          const owned: PowerPlantState = {
+            ...closedState,
+            Oil: { pumpRunning: true, headerPressure: CstOil.NominalPressure },
+            Condenser: { ...closedState.Condenser, pressure: CstCondenser.OptimalPressure },
+            Turbine: { ...closedState.Turbine, turbineValvePosition: 0.4 },
+          }
+
+          test.each([0.1, -0.1])("a step of %s is refused while the MW controller owns the valve", (delta) => {
+            expect(step(delta, owned)).toBe(owned)
+          })
+
+          test("are allowed in Free with the breaker closed (after a trip reset): no controller owns the valve", () => {
+            const free: PowerPlantState = { ...owned, Turbine: { ...owned.Turbine, speedMode: "free" } }
+            expect(step(-0.1, free).Turbine.turbineValvePosition).toBeCloseTo(0.3, 9)
+            expect(step(0.1, free).Turbine.turbineValvePosition).toBeCloseTo(0.5, 9)
+          })
         })
       })
     })
@@ -570,12 +599,13 @@ describe("powerPlantReducer", () => {
       expect(CstTurbine.LoadSetpointLimit).toBeGreaterThan(ratedOutputMW)
     })
 
-    test("opening the breaker by hand drops the load and the setpoint to 0", () => {
-      const state = withTurbine({ generatorBreaker: true, rpm: CstTurbine.SyncRPM, electricOutput: 40, loadSetpoint: 60 })
+    test("opening the breaker by hand drops the load, the reference and the setpoint to 0", () => {
+      const state = withTurbine({ generatorBreaker: true, rpm: CstTurbine.SyncRPM, electricOutput: 40, loadSetpoint: 60, loadReference: 50 })
       const opened = reduce({ type: "TOGGLE_GENERATOR_BREAKER" }, state).Turbine
       expect(opened.generatorBreaker).toBe(false)
       expect(opened.electricOutput).toBe(0)
       expect(opened.loadSetpoint).toBe(0)
+      expect(opened.loadReference).toBe(0)
     })
 
     test("closing the breaker starts with no load", () => {

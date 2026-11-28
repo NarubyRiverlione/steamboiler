@@ -23,21 +23,29 @@ describe("turbine-load", () => {
     expect(Math.abs(Turbine.rpm - CstTurbine.SyncRPM)).toBeLessThanOrEqual(CstTurbine.BreakerRPMMargin)
   })
 
-  test("the speed stays within ±2 rpm throughout and the breaker never opens", () => {
+  test("the grid holds the speed at 3000 rpm throughout and the breaker never opens (#201)", () => {
     for (const { state } of samples) {
       expect(state.Turbine.generatorBreaker).toBe(true)
-      expect(Math.abs(state.Turbine.rpm - CstTurbine.SyncRPM)).toBeLessThanOrEqual(CstTurbine.BreakerRPMMargin)
+      expect(state.Turbine.rpm).toBe(CstTurbine.SyncRPM)
     }
   })
 
-  test("the electric output is the load carried: it climbs at the load rate and reaches the setpoint", () => {
+  test("the load reference climbs at the load rate and reaches the setpoint", () => {
     const perSecond: number = (CstTurbine.LoadRate * ratedOutputMW) / 60 // the load rate is a share of rated output
     for (const { time, state } of samples) {
       expect(state.Turbine.loadSetpoint).toBe(LoadTarget)
-      expect(state.Turbine.electricOutput).toBeLessThanOrEqual(Math.min(LoadTarget, perSecond * (time + 1)) + 1e-9)
-      expect(state.Turbine.electricOutput).toBeGreaterThanOrEqual(Math.min(LoadTarget, perSecond * (time - 1)) - 1e-9)
+      expect(state.Turbine.loadReference).toBeLessThanOrEqual(Math.min(LoadTarget, perSecond * (time + 1)) + 1e-9)
+      expect(state.Turbine.loadReference).toBeGreaterThanOrEqual(Math.min(LoadTarget, perSecond * (time - 1)) - 1e-9)
     }
-    expect(samples.at(-1)?.state.Turbine.electricOutput).toBeCloseTo(LoadTarget, 6)
+    expect(samples.at(-1)?.state.Turbine.loadReference).toBe(LoadTarget)
+  })
+
+  // MW controller (#201): the pure integral trails the ramp by about the ramp rate x its 20 s reset (1.5 MW), more while a
+  // load raise dips the pressure (measured at most 3.4 MW), and holds the target once the ramp ends (measured ±0.2 MW)
+  test("the electric output follows the reference within 5 MW and holds the target within 0.5 MW over the last 600 s", () => {
+    for (const { state } of samples) expect(Math.abs(state.Turbine.electricOutput - state.Turbine.loadReference)).toBeLessThan(5)
+    for (const { state } of steady) expect(Math.abs(state.Turbine.electricOutput - LoadTarget)).toBeLessThan(0.5)
+    expect(Math.max(...steady.map((s) => s.state.Turbine.turbineValvePosition))).toBeLessThan(1)
   })
 
   test("over the last 600 s boiler pressure holds the band", () => {

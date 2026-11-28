@@ -189,6 +189,20 @@ describe("Generation page", () => {
     expect(field.title).toBe("Close the generator breaker first")
   })
 
+  it("shows the ramped load reference next to the generator load (#201)", () => {
+    renderGeneration({ electricOutput: 41.96, loadReference: 42.5, loadSetpoint: 100, generatorBreaker: true })
+    expect(screen.getByLabelText("Generator load").textContent).toBe("42.0 MW")
+    expect(screen.getByLabelText("Load reference").textContent).toBe("42.5 MW")
+  })
+
+  it("reads the generator load below zero while motoring, on the readout and on the dial (#201)", () => {
+    renderGeneration({ electricOutput: -5.01, generatorBreaker: true })
+    expect(screen.getByLabelText("Generator load").textContent).toBe("-5.0 MW")
+    const dial: HTMLElement = screen.getByRole("meter", { name: "Generator load dial" })
+    expect(dial.getAttribute("aria-valuemin")).toBe("-50")
+    expect(dial.getAttribute("aria-valuenow")).toBe("-5.01")
+  })
+
   it("shows the net output, negative by its minus sign only", () => {
     renderGeneration({ electricOutput: 0, generatorBreaker: false }, { auxiliaryLoad: 4.2 })
     expect(screen.getByLabelText("Net output").textContent).toBe("-4.2 MW")

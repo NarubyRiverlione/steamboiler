@@ -188,12 +188,13 @@ describe("the emergency power chain (#196)", () => {
       ...base,
       Turbine: { ...base.Turbine, generatorBreaker: true, electricOutput: 30, loadSetpoint: 30, speedMode: "synchronised" },
     }
-    test("opens the generator breaker; load and setpoint 0, speed mode Free", () => {
+    test("opens the generator breaker; load and setpoint 0, Synchronised ends in Hold at 3000 rpm (#201)", () => {
       const { Turbine } = powerPlantReducer(carrying, { type: "LOCAL_TRIP_GENERATOR_BREAKER" })
       expect(Turbine.generatorBreaker).toBe(false)
       expect(Turbine.electricOutput).toBe(0)
       expect(Turbine.loadSetpoint).toBe(0)
-      expect(Turbine.speedMode).toBe("free")
+      expect(Turbine.speedMode).toBe("hold")
+      expect(Turbine.runUpPoint).toBe(CstSimulation.CstTurbine.SyncRPM)
     })
     test("opens the grid supply breaker", () => {
       expect(powerPlantReducer(carrying, { type: "LOCAL_TRIP_GRID_SUPPLY_BREAKER" }).gridSupplyBreaker).toBe(false)

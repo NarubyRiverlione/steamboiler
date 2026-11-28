@@ -16,6 +16,7 @@ import {
   runUpPointRefusal,
   shaftWorkFraction,
   speedModeRefusal,
+  syncOutputMW,
 } from "./turbineCalculations"
 
 const { CstCondenser, CstTurbine } = CstSimulation
@@ -79,6 +80,22 @@ describe("ratedOutputMW", () => {
     const noExtraction: number =
       (CstTurbine.RatedSteamFlow * CstTurbine.RatedEnthalpyDrop * 1000 * CstTurbine.IsentropicEfficiency * CstTurbine.GeneratorEfficiency) / 1e6
     expect(ratedOutputMW).toBeLessThan(noExtraction)
+  })
+})
+
+// Stiff grid (#201, ADR 0027): at sync speed the output is the steam's shaft power less the shaft loss, x generator efficiency
+describe("syncOutputMW", () => {
+  test("is the shaft power less the loss, x efficiency: 100 kg/s over a 1000 kJ/kg drop gives 78.29 MW", () => {
+    // (100 x 1000 kJ/kg x 0.85 - the 5.112 MW loss at 3000 rpm: 3% of 134 kg/s over 1496 kJ/kg x 0.85) x 0.98
+    expect(syncOutputMW(100, 1000)).toBeCloseTo(78.2904, 3)
+  })
+
+  test("goes negative with no steam: the generator motors at the shaft loss, about 5.0 MW", () => {
+    expect(syncOutputMW(0, 1000)).toBeCloseTo(-5.0096, 3)
+  })
+
+  test("is 0 at the no-load flow over the rated drop", () => {
+    expect(syncOutputMW(CstTurbine.NoLoadFlowFraction * CstTurbine.RatedSteamFlow, CstTurbine.RatedEnthalpyDrop)).toBeCloseTo(0, 9)
   })
 })
 

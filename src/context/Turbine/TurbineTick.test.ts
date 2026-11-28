@@ -3,13 +3,14 @@ import TurbineTick from "./TurbineTick"
 import { TurbineState } from "../PowerPlantState"
 
 import { CstSimulation } from "../const"
-import { loadAfter, ratedOutputMW } from "../../utils/turbineCalculations"
+import { loadAfter, ratedOutputMW, syncOutputMW } from "../../utils/turbineCalculations"
 import { getInletIsentropicDrop } from "../../utils/steamTable"
 
 describe("TurbineTick", () => {
   const initialState: TurbineState = { unitAuxBreaker: false,
     electricOutput: 0,
     loadSetpoint: 0,
+    loadReference: 0,
     bypassValvePosition: 0,
     bypassSteamFlowOut: 0,
     turbineValvePosition: 0,
@@ -60,99 +61,167 @@ describe("TurbineTick", () => {
       (loadMW * 1e6) / CstSimulation.CstTurbine.GeneratorEfficiency /
         (drop(boiler, mbar) * 1000 * CstSimulation.CstTurbine.IsentropicEfficiency)
 
-    it("carries 0 MW at the no-load flow and holds sync speed", () => {
-      const result: TurbineState = TurbineTick(synced, 165, 31, 0, CstSimulation.CstTurbine.RatedSteamTemperature) // the no-load flow is calibrated at the rated drop: 165 bar and 540 °C to the 31 mbar design vacuum
-      expect(result.electricOutput).toBe(0)
-      expect(result.generatorBreaker).toBe(true)
-      expect(result.rpm).toBeCloseTo(SyncRPM, 1)
+    const ratedTemp: number = CstSimulation.CstTurbine.RatedSteamTemperature
+    const { MwControllerKi } = CstSimulation.CstTurbine
+    // MW controller (#201): the valve moves by Ki x the error in pu of the rated output per second
+    const valveStep = (errorMW: number): number => (MwControllerKi * errorMW * CstSimulation.DeltaTime) / ratedOutputMW
+    const onGrid: TurbineState = { ...synced, speedMode: "synchronised", speedReference: SyncRPM, turbineValvePosition: 0.4 }
+
+    describe("stiff grid (#201, ADR 0027)", () => {
+      it("holds the speed at exactly 3000 rpm with the breaker closed, whatever the steam", () => {
+        expect(TurbineTick({ ...synced, turbineSteamFlowOut: 0 }, 165, 31).rpm).toBe(SyncRPM)
+        expect(TurbineTick({ ...synced, turbineSteamFlowOut: 150 }, 165, 31).rpm).toBe(SyncRPM)
+        expect(TurbineTick({ ...synced, rpm: SyncRPM - 1.5 }, 165, 31).rpm).toBe(SyncRPM)
+      })
+
+      it("makes the output from the steam: shaft power less the loss at 3000 rpm, x efficiency", () => {
+        const result: TurbineState = TurbineTick({ ...synced, turbineSteamFlowOut: 100 }, 165, 31, 0, ratedTemp)
+        expect(result.electricOutput).toBeCloseTo(syncOutputMW(100, drop(165, 31)), 9)
+        expect(result.electricOutput).toBeGreaterThan(100)
+      })
+
+      it("reads 0 MW at the no-load flow over the rated drop", () => {
+        // within 1 kW: the IF97 drop at the rated state is not exactly the 1496 kJ/kg the loss is sized on
+        expect(TurbineTick(synced, 165, 31, 0, ratedTemp).electricOutput).toBeCloseTo(0, 2)
+      })
+
+      it("goes negative with the valve shut: the generator motors, about 5 MW", () => {
+        const result: TurbineState = TurbineTick({ ...synced, turbineSteamFlowOut: 0 }, 165, 31)
+        expect(result.electricOutput).toBeCloseTo(-5.0096, 3)
+        expect(result.generatorBreaker).toBe(true)
+      })
+
+      it("takes less output from the same flow when the heater extracts steam at the tap (ADR 0031)", () => {
+        const flowing: TurbineState = { ...synced, turbineSteamFlowOut: 100 }
+        expect(TurbineTick(flowing, 165, 31, 30).electricOutput).toBeLessThan(TurbineTick(flowing, 165, 31).electricOutput)
+        expect(TurbineTick(flowing, 165, 31, 0)).toEqual(TurbineTick(flowing, 165, 31))
+      })
+
+      it("never auto-opens the generator breaker on speed: motoring for a minute it stays closed", () => {
+        let state: TurbineState = { ...onGrid, turbineSteamFlowOut: 0, loadSetpoint: 100, loadReference: 100 }
+        for (let i = 0; i < 600; i++) state = TurbineTick(state, 165, 31)
+        expect(state.generatorBreaker).toBe(true)
+        expect(state.rpm).toBe(SyncRPM)
+      })
+
+      it("is free again on the tick the breaker is open: the shaft slows with no steam", () => {
+        const opened: TurbineState = { ...synced, generatorBreaker: false, turbineSteamFlowOut: 0 }
+        expect(TurbineTick(opened, 165, 31).rpm).toBeLessThan(SyncRPM)
+        expect(TurbineTick(opened, 165, 31).electricOutput).toBe(0)
+      })
+
+      it("a trip with the breaker closed shuts the valve: Free, the output goes negative and the breaker stays closed", () => {
+        let state: TurbineState = { ...onGrid, turbineSteamFlowOut: 80, loadSetpoint: 100, loadReference: 100 }
+        state = TurbineTick(state, 165, CstSimulation.CstCondenser.VacuumLimit + 10)
+        expect(state.turbineTripped).toBe(true)
+        expect(state.turbineValvePosition).toBe(0)
+        expect(state.speedMode).toBe("free")
+        state = TurbineTick({ ...state, turbineSteamFlowOut: 0 }, 165, CstSimulation.CstCondenser.VacuumLimit + 10)
+        expect(state.electricOutput).toBeLessThan(0)
+        expect(state.generatorBreaker).toBe(true)
+        expect(state.rpm).toBe(SyncRPM)
+      })
+
+      it("carries no load with the breaker open, whatever the setpoint says", () => {
+        const result: TurbineState = TurbineTick({ ...synced, generatorBreaker: false, loadSetpoint: 50, loadReference: 50, electricOutput: 50 }, 165, 100)
+        expect(result.electricOutput).toBe(0)
+        expect(result.loadSetpoint).toBe(0)
+        expect(result.loadReference).toBe(0)
+      })
     })
 
-    it("reports no output from steam alone: more steam than the no-load flow accelerates, it does not make MW", () => {
-      const result: TurbineState = TurbineTick({ ...synced, turbineSteamFlowOut: 100 }, 165, 100)
-      expect(result.electricOutput).toBe(0)
-      expect(result.rpm).toBeGreaterThan(SyncRPM)
+    describe("load reference (#201)", () => {
+      it("moves toward the setpoint at the load rate and keeps it from tick to tick", () => {
+        const first: TurbineState = TurbineTick({ ...onGrid, loadSetpoint: 100 }, 165, 31)
+        expect(first.loadReference).toBeCloseTo(loadAfter(0, 100), 9)
+        const second: TurbineState = TurbineTick(first, 165, 31)
+        expect(second.loadReference).toBeCloseTo(loadAfter(first.loadReference, 100), 9)
+        expect(second.loadSetpoint).toBe(100)
+      })
+
+      it("comes down at the load rate when the setpoint drops, and stops at it", () => {
+        expect(TurbineTick({ ...onGrid, loadReference: 1, loadSetpoint: 0 }, 165, 31).loadReference).toBeCloseTo(loadAfter(1, 0), 9)
+        expect(TurbineTick({ ...onGrid, loadReference: 0.005, loadSetpoint: 0 }, 165, 31).loadReference).toBe(0)
+      })
+
+      it("is not the output: the output still comes from the steam", () => {
+        const result: TurbineState = TurbineTick({ ...onGrid, loadSetpoint: 100, loadReference: 100 }, 165, 31, 0, ratedTemp)
+        expect(result.electricOutput).toBeCloseTo(0, 2)
+      })
     })
 
-    it("moves the load toward the setpoint at the load rate and keeps it from tick to tick", () => {
-      const first: TurbineState = TurbineTick({ ...synced, loadSetpoint: 100 }, 165, 100)
-      expect(first.electricOutput).toBeCloseTo(loadAfter(0, 100), 9)
-      const second: TurbineState = TurbineTick(first, 165, 100)
-      expect(second.electricOutput).toBeCloseTo(loadAfter(first.electricOutput, 100), 9)
-      expect(second.loadSetpoint).toBe(100)
+    describe("MW controller (#201)", () => {
+      it("is bumpless at the close: with the output on the reference the valve stays where it was", () => {
+        expect(TurbineTick(onGrid, 165, 31, 0, ratedTemp).turbineValvePosition).toBeCloseTo(0.4, 6)
+      })
+
+      it("is integral only: the valve moves by Ki x the error each tick, the same step every tick for the same error", () => {
+        // 10 MW short: the reference at 10, the steam at the no-load flow gives 0 MW
+        const short: TurbineState = { ...onGrid, loadSetpoint: 10, loadReference: 10 }
+        const first: TurbineState = TurbineTick(short, 165, 31, 0, ratedTemp)
+        expect(first.turbineValvePosition - 0.4).toBeCloseTo(valveStep(10 - first.electricOutput), 12)
+        expect(first.turbineValvePosition - 0.4).toBeCloseTo(valveStep(10), 6)
+        const second: TurbineState = TurbineTick({ ...first, turbineSteamFlowOut: short.turbineSteamFlowOut }, 165, 31, 0, ratedTemp)
+        expect(second.turbineValvePosition - first.turbineValvePosition).toBeCloseTo(first.turbineValvePosition - 0.4, 12)
+      })
+
+      it("closes the valve when the output is above the reference", () => {
+        const over: TurbineState = { ...onGrid, turbineSteamFlowOut: 100 }
+        const output: number = syncOutputMW(100, drop(165, 31))
+        expect(TurbineTick(over, 165, 31, 0, ratedTemp).turbineValvePosition - 0.4).toBeCloseTo(valveStep(-output), 9)
+      })
+
+      it("follows the ramped reference, not the setpoint", () => {
+        const result: TurbineState = TurbineTick({ ...onGrid, loadSetpoint: 100 }, 165, 31, 0, ratedTemp)
+        expect(result.turbineValvePosition - 0.4).toBeCloseTo(valveStep(loadAfter(0, 100)), 6)
+      })
+
+      it("saturates at a fully open valve", () => {
+        const starved: TurbineState = { ...onGrid, turbineValvePosition: 1, turbineSteamFlowOut: 0, loadSetpoint: 200, loadReference: 200 }
+        expect(TurbineTick(starved, 165, 31).turbineValvePosition).toBe(1)
+      })
+
+      it("leaves the speed PID's integral and reference alone", () => {
+        const result: TurbineState = TurbineTick({ ...onGrid, pidIntegralError: 0, loadReference: 10, loadSetpoint: 10 }, 165, 31, 0, ratedTemp)
+        expect(result.pidIntegralError).toBe(0)
+        expect(result.speedReference).toBe(SyncRPM)
+        expect(result.speedMode).toBe("synchronised")
+      })
+
+      it("holds the valve with the main steam valve closed", () => {
+        expect(TurbineTick({ ...onGrid, mainSteamValve: false, turbineSteamFlowOut: 0, loadReference: 50, loadSetpoint: 50 }, 165, 31).turbineValvePosition).toBe(0.4)
+      })
+
+      it("may not open the valve while tripped, without the roll permissive or above the vacuum limit", () => {
+        const short: TurbineState = { ...onGrid, loadSetpoint: 50, loadReference: 50 }
+        expect(TurbineTick({ ...short, turbineTripped: true }, 165, 31, 0, ratedTemp).turbineValvePosition).toBe(0.4)
+        expect(TurbineTick(short, 165, 31, 0, ratedTemp, false).turbineValvePosition).toBe(0.4)
+      })
+
+      it("is not active in Free: the valve stays where the operator put it", () => {
+        expect(TurbineTick({ ...onGrid, speedMode: "free", loadSetpoint: 50, loadReference: 50 }, 165, 31, 0, ratedTemp).turbineValvePosition).toBe(0.4)
+      })
     })
 
     it("in house load operation (unit aux breaker closed, generator breaker open) the load steps to the auxiliary load at once (#182, #189)", () => {
       const island: TurbineState = { ...synced, generatorBreaker: false, unitAuxBreaker: true, electricOutput: 50, loadSetpoint: 0 }
-      expect(TurbineTick(island, 165, 31, 0, CstSimulation.CstTurbine.RatedSteamTemperature, true, 7).electricOutput).toBe(7)
+      expect(TurbineTick(island, 165, 31, 0, ratedTemp, true, 7).electricOutput).toBe(7)
     })
 
-    it("with both breakers closed the load follows the setpoint, not the auxiliary load", () => {
-      const tied: TurbineState = { ...synced, unitAuxBreaker: true, electricOutput: 50, loadSetpoint: 50, turbineSteamFlowOut: flowFor(50, 165, 31) }
-      expect(TurbineTick(tied, 165, 31, 0, CstSimulation.CstTurbine.RatedSteamTemperature, true, 7).electricOutput).toBe(50)
+    it("with both breakers closed the output comes from the steam, not the auxiliary load", () => {
+      const tied: TurbineState = { ...synced, unitAuxBreaker: true, turbineSteamFlowOut: flowFor(50, 165, 31) }
+      expect(TurbineTick(tied, 165, 31, 0, ratedTemp, true, 7).electricOutput).toBeCloseTo(50, 2)
     })
 
-    it("lowers the load at the load rate when the setpoint drops, and stops at the setpoint", () => {
-      const result: TurbineState = TurbineTick({ ...synced, electricOutput: 1, loadSetpoint: 0 }, 165, 100)
-      expect(result.electricOutput).toBeCloseTo(loadAfter(1, 0), 9)
-      expect(result.electricOutput).toBeLessThan(1)
-      expect(TurbineTick({ ...synced, electricOutput: 0.005, loadSetpoint: 0 }, 165, 100).electricOutput).toBe(0)
-    })
-
-    it("holds sync speed when the steam carries the load", () => {
-      const loaded: TurbineState = { ...synced, electricOutput: 50, loadSetpoint: 50, turbineSteamFlowOut: flowFor(50, 165, 31) }
-      const result: TurbineState = TurbineTick(loaded, 165, 31, 0, CstSimulation.CstTurbine.RatedSteamTemperature)
-      expect(result.rpm).toBeCloseTo(SyncRPM, 2)
-      expect(result.electricOutput).toBe(50)
-    })
-
-    it("takes less shaft power from the same flow when the heater extracts steam at the tap (ADR 0031)", () => {
-      const flowing: TurbineState = { ...synced, turbineSteamFlowOut: 100 }
-      const whole: TurbineState = TurbineTick(flowing, 165, 31)
-      const extracted: TurbineState = TurbineTick(flowing, 165, 31, 30)
-      expect(extracted.rpm).toBeLessThan(whole.rpm)
-      // no extraction is the plain tick, bit for bit
-      expect(TurbineTick(flowing, 165, 31, 0)).toEqual(whole)
-    })
-
-    it("slows the shaft when the steam falls short of the load", () => {
-      const loaded: TurbineState = { ...synced, electricOutput: 50, loadSetpoint: 50 }
-      expect(TurbineTick(loaded, 165, 100).rpm).toBeLessThan(SyncRPM)
-    })
-
-    it("opens the breaker when steam cannot carry the load: load and setpoint 0 on that tick, no NaN", () => {
-      const loaded: TurbineState = { ...synced, rpm: SyncRPM - 1.99, electricOutput: 100, loadSetpoint: ratedOutputMW }
-      const result: TurbineState = TurbineTick(loaded, 165, 100)
-      expect(result.generatorBreaker).toBe(false)
-      expect(result.electricOutput).toBe(0)
-      expect(result.loadSetpoint).toBe(0)
-      expect(Number.isFinite(result.rpm)).toBe(true)
-    })
-
-    it("a reclose does not bring the load back: the setpoint stays 0", () => {
-      const opened: TurbineState = TurbineTick({ ...synced, rpm: SyncRPM - 1.99, electricOutput: 100, loadSetpoint: 100 }, 165, 100)
-      const closedAgain: TurbineState = TurbineTick({ ...opened, rpm: SyncRPM, generatorBreaker: true }, 165, 100)
-      expect(closedAgain.electricOutput).toBe(0)
-    })
-
-    it("carries no load with the breaker open, whatever the setpoint says", () => {
-      const result: TurbineState = TurbineTick({ ...synced, generatorBreaker: false, loadSetpoint: 50, electricOutput: 50 }, 165, 100)
-      expect(result.electricOutput).toBe(0)
-      expect(result.loadSetpoint).toBe(0)
-    })
-
-    it("a vacuum trip with load on ends with the breaker open", () => {
-      let state: TurbineState = { ...synced, electricOutput: 100, loadSetpoint: 100, turbineValvePosition: 0.6, turbineSteamFlowOut: flowFor(100, 165, 100) }
-      const aboveLimit: number = CstSimulation.CstCondenser.VacuumLimit + 10
-      for (let i = 0; i < 600 && state.generatorBreaker; i++) state = { ...TurbineTick(state, 165, aboveLimit), turbineSteamFlowOut: 0 }
-      expect(state.turbineTripped).toBe(true)
-      expect(state.generatorBreaker).toBe(false)
-      expect(state.electricOutput).toBe(0)
-      expect(Number.isFinite(state.rpm)).toBe(true)
+    it("in house load operation the shaft slows when the steam falls short of the auxiliary load", () => {
+      const island: TurbineState = { ...synced, generatorBreaker: false, unitAuxBreaker: true }
+      expect(TurbineTick(island, 165, 31, 0, ratedTemp, true, 20).rpm).toBeLessThan(SyncRPM)
     })
   })
 
   describe("Synchronised mode (#135)", () => {
     const { SyncRPM } = CstSimulation.CstTurbine
+    // House load operation: only the unit aux breaker closed, the shaft free, the Hold PID on 3000 rpm
     const sync: TurbineState = {
       ...initialState,
       mainSteamValve: true,
@@ -160,28 +229,28 @@ describe("TurbineTick", () => {
       rpm: SyncRPM,
       speedMode: "synchronised",
       speedReference: SyncRPM,
-      generatorBreaker: true,
+      unitAuxBreaker: true,
       pidIntegralError: 3,
       turbineSteamFlowOut: CstSimulation.CstTurbine.NoLoadFlowFraction * CstSimulation.CstTurbine.RatedSteamFlow,
     }
 
-    it("aims the PID at 3000 rpm and stays synchronised while the breaker holds", () => {
+    it("in house load operation aims the PID at 3000 rpm and stays synchronised while the unit aux breaker holds", () => {
       const low: TurbineState = TurbineTick({ ...sync, rpm: SyncRPM - 1 }, 165, 31)
       expect(low.speedMode).toBe("synchronised")
       expect(low.speedReference).toBe(SyncRPM)
       expect(low.turbineValvePosition).toBeGreaterThan(0.3)
     })
 
-    it("the auto-open of the breaker goes to Hold at sync speed, whatever run-up point was selected", () => {
-      const result: TurbineState = TurbineTick({ ...sync, runUpPoint: 1500, rpm: SyncRPM - 1.99, turbineSteamFlowOut: 0 }, 165, 100)
-      expect(result.generatorBreaker).toBe(false)
+    it("the auto-open of the unit aux breaker goes to Hold at sync speed, whatever run-up point was selected", () => {
+      const result: TurbineState = TurbineTick({ ...sync, runUpPoint: 1500, rpm: SyncRPM - 1.99, turbineSteamFlowOut: 0 }, 165, 100, 0, 0, true, 20)
+      expect(result.unitAuxBreaker).toBe(false)
       expect(result.speedMode).toBe("hold")
       expect(result.runUpPoint).toBe(SyncRPM)
       expect(result.speedReference).toBe(SyncRPM)
     })
 
     it("a trip returns to Free even if the breaker stays closed", () => {
-      const result: TurbineState = TurbineTick(sync, 165, CstSimulation.CstCondenser.VacuumLimit + 100)
+      const result: TurbineState = TurbineTick({ ...sync, unitAuxBreaker: false, generatorBreaker: true }, 165, CstSimulation.CstCondenser.VacuumLimit + 100)
       expect(result.speedMode).toBe("free")
       expect(result.turbineTripped).toBe(true)
       expect(result.generatorBreaker).toBe(true)
