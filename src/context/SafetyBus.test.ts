@@ -32,6 +32,19 @@ describe("the emergency power chain (#196)", () => {
     })
   })
 
+  // ADR 0027 (#201): the setpoint ignores commands, the MW controller keeps working toward the setpoint it last had
+  test("with the Vital bus dead the load setpoint is ignored and the load reference goes on ramping to the last setpoint", () => {
+    const { SyncRPM } = CstSimulation.CstTurbine
+    const onGrid: PowerPlantState = gridBack({
+      Turbine: { ...base.Turbine, generatorBreaker: true, rpm: SyncRPM, speedMode: "synchronised", loadSetpoint: 50, loadReference: 10 },
+    })
+    expect(isVitalBusLive(onGrid)).toBe(false)
+    expect(powerPlantReducer(onGrid, { type: "SET_LOAD_SETPOINT", payload: { loadSetpoint: 0 } })).toBe(onGrid)
+    const ticked: PowerPlantState = PowerPlantTick(onGrid)
+    expect(ticked.Turbine.loadReference).toBeGreaterThan(10)
+    expect(ticked.Turbine.loadSetpoint).toBe(50)
+  })
+
   describe("the Safety bus", () => {
     test("is live through Vital→Safety from a live Vital bus", () => {
       expect(isSafetyBusLive(base)).toBe(true)

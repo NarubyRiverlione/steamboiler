@@ -83,7 +83,7 @@ function shaftTick(
     extractionFlow,
     steamTemperature,
   )
-  return turbineState.generatorBreaker ? gridTick(turbineState, enthalpyDrop) : islandTick(turbineState, enthalpyDrop, auxiliaryLoad)
+  return turbineState.generatorBreaker ? gridTick(turbineState, enthalpyDrop) : freeShaftTick(turbineState, enthalpyDrop, auxiliaryLoad)
 }
 
 // Stiff grid (#201): the shaft runs at exactly sync speed, the swing equation is not solved; the output is the steam's shaft
@@ -100,7 +100,7 @@ function gridTick(turbineState: TurbineState, enthalpyDrop: number): ShaftTick {
 
 // The free shaft: in house load operation (unit aux breaker closed, #182, #189) the auxiliary load is a resisting torque,
 // stepped at once; the unit aux breaker auto-opens outside the sync margin and the load drops with it
-function islandTick(turbineState: TurbineState, enthalpyDrop: number, auxiliaryLoad: number): ShaftTick {
+function freeShaftTick(turbineState: TurbineState, enthalpyDrop: number, auxiliaryLoad: number): ShaftTick {
   const load: number = turbineState.unitAuxBreaker ? auxiliaryLoad : 0
   const newRPM: number = calculateRPM(turbineState.rpm, turbineState.turbineSteamFlowOut, enthalpyDrop, load)
   const unitAuxBreaker: boolean = turbineState.unitAuxBreaker && isAtSyncSpeed(newRPM)
