@@ -40,7 +40,7 @@ The full state and the plan that follows from it: the [review of 27 November 202
 
 **Next: the boiler as tubes** (proposed, [ADR 0057](docs/adr/0057-boiler-as-a-tube-model.md)). The boiler is one lumped vessel today ([ADR 0019](docs/adr/0019-boiler-is-one-lumped-vessel.md)). The plan is a tube model, which brings swell and shrink, a drum level with real meaning and real thermal stress, and resets the boiler volume and metal mass. No new plant systems are added before its impact is seen, with one exception: the grid (Electrical M1 below) goes ahead. Small fixes from the review go on meanwhile.
 
-Then three ladders, each in milestones:
+Then three epics, each in milestones:
 
 - **Electrical:** a plant that serves a **town grid** whose demand follows a day-night cycle ([ADR 0046](docs/adr/0046-from-island-to-town-grid-in-milestones.md)). Built: the plant's own power (M2) and the vital bus and UPS side track. To come:
   1. **M1:** on the grid with auto-sync, a MW load controller, reverse power trip

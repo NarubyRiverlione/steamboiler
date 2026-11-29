@@ -1,7 +1,7 @@
 /**
  * Pure logic behind the Milestones section on top of ROADMAP.md: groups the GitHub milestones into
- * ladders by their title (`<Theme> M<n> <name>`, `<Theme> side track: <name>`, docs/agents/milestone-planning.md),
- * derives each rung's status (done only once the milestone is closed) and lists the proposed epics from their ADRs.
+ * epics by their title (`<Theme> M<n> <name>`, `<Theme> side track: <name>`, docs/agents/milestone-planning.md),
+ * derives each milestone's status (done only once it is closed) and lists the proposed epics from their ADRs.
  */
 
 export type Milestone = {
@@ -17,21 +17,21 @@ export type Milestone = {
 
 export type Adr = { file: string; title: string; proposed: boolean }
 
-type Rung = Milestone & { ladder: string; rung: string; name: string; order: number }
+export type EpicMilestone = Milestone & { epic: string; step: string; name: string; order: number }
 
-const RUNG = /^(.+?) M(\d+) (.+)$/
+const STEP = /^(.+?) M(\d+) (.+)$/
 const SIDE_TRACK = /^(.+?) side track: (.+)$/
 
-// Rungs sort by number; side tracks come after every rung; a title off the pattern is a ladder of its own.
-export function parseRung(m: Milestone): Rung {
-  const rung = RUNG.exec(m.title)
-  if (rung) return { ...m, ladder: rung[1], rung: `M${rung[2]}`, name: rung[3], order: Number(rung[2]) }
+// Steps sort by number; side tracks come after every step; a title off the pattern is an epic of its own.
+export function parseMilestone(m: Milestone): EpicMilestone {
+  const step = STEP.exec(m.title)
+  if (step) return { ...m, epic: step[1], step: `M${step[2]}`, name: step[3], order: Number(step[2]) }
   const side = SIDE_TRACK.exec(m.title)
-  if (side) return { ...m, ladder: side[1], rung: "side track", name: side[2], order: 1000 + m.number }
-  return { ...m, ladder: m.title, rung: "—", name: m.title, order: 0 }
+  if (side) return { ...m, epic: side[1], step: "side track", name: side[2], order: 1000 + m.number }
+  return { ...m, epic: m.title, step: "—", name: m.title, order: 0 }
 }
 
-// Only closing the milestone says the rung is complete: closed tickets may cover only the part drafted so far.
+// Only closing the milestone says its work is complete: closed tickets may cover only the part drafted so far.
 export const isDone = (m: Milestone) => m.state === "closed"
 
 export function milestoneStatus(m: Milestone): string {
@@ -42,15 +42,15 @@ export function milestoneStatus(m: Milestone): string {
   return "· not drafted"
 }
 
-// The ladder's ADR is the first one named in a rung description.
-const adrOf = (rungs: Rung[]) =>
-  rungs.map((r) => /ADR (\d{4})/.exec(r.description)?.[1]).find((n) => n !== undefined)
+// The epic's ADR is the first one named in a milestone description.
+const adrOf = (milestones: EpicMilestone[]) =>
+  milestones.map((m) => /ADR (\d{4})/.exec(m.description)?.[1]).find((n) => n !== undefined)
 
-export function laddersOf(milestones: Milestone[]): Rung[][] {
-  const ladders = new Map<string, Rung[]>()
+export function epicsOf(milestones: Milestone[]): EpicMilestone[][] {
+  const epics = new Map<string, EpicMilestone[]>()
   const byNumber = [...milestones].sort((a, b) => a.number - b.number)
-  for (const r of byNumber.map(parseRung)) ladders.set(r.ladder, [...(ladders.get(r.ladder) ?? []), r])
-  return [...ladders.values()].map((rungs) => rungs.sort((a, b) => a.order - b.order))
+  for (const m of byNumber.map(parseMilestone)) epics.set(m.epic, [...(epics.get(m.epic) ?? []), m])
+  return [...epics.values()].map((steps) => steps.sort((a, b) => a.order - b.order))
 }
 
 export function renderMilestones(milestones: Milestone[], adrs: Adr[], repoUrl: string): string[] {
@@ -64,24 +64,24 @@ export function renderMilestones(milestones: Milestone[], adrs: Adr[], repoUrl: 
       .map((n) => `[#${String(n)}](${repoUrl}/issues/${String(n)})`)
       .join(" ")
 
-  const ladderSection = (rungs: Rung[]) => {
-    const adr = adrOf(rungs)
-    const next = rungs.find((r) => r.rung.startsWith("M") && !isDone(r))
-    const row = (r: Rung) =>
-      `| ${r.rung} | [${r.name}](${r.url}) | ${milestoneStatus(r)}${r === next ? " ← next" : ""} | ${String(r.closed)}/${String(r.open + r.closed)} | ${ticketLinks(r.openTickets)} |`
+  const epicSection = (steps: EpicMilestone[]) => {
+    const adr = adrOf(steps)
+    const next = steps.find((m) => m.step.startsWith("M") && !isDone(m))
+    const row = (m: EpicMilestone) =>
+      `| ${m.step} | [${m.name}](${m.url}) | ${milestoneStatus(m)}${m === next ? " ← next" : ""} | ${String(m.closed)}/${String(m.open + m.closed)} | ${ticketLinks(m.openTickets)} |`
     return [
-      `### ${rungs[0].ladder}${adr ? ` · ${adrLink(adr)}` : ""}`,
+      `### ${steps[0].epic}${adr ? ` · ${adrLink(adr)}` : ""}`,
       "",
-      "| Rung | Milestone | Status | Closed/total | Open tickets |",
+      "| Step | Milestone | Status | Closed/total | Open tickets |",
       "| ---- | --------- | ------ | ------------ | ------------ |",
-      ...rungs.map(row),
+      ...steps.map(row),
       "",
     ]
   }
 
   const proposed = adrs.filter((a) => a.proposed)
   const proposedSection = [
-    "### Proposed, not decided",
+    "### Proposed epics, not decided",
     "",
     ...proposed.map((a) => `- ${adrLink(a.file.slice(0, 4))} ${a.title}`),
     "",
@@ -90,10 +90,10 @@ export function renderMilestones(milestones: Milestone[], adrs: Adr[], repoUrl: 
   return [
     "## Milestones",
     "",
-    "Done when the milestone is closed on GitHub; otherwise the ticket counts say in progress, drafted (only open",
-    "tickets) or not drafted (no tickets). The next rung of a ladder is its first one not done.",
+    "One table per epic. A milestone is done when it is closed on GitHub; otherwise the ticket counts say in progress,",
+    "drafted (only open tickets) or not drafted (no tickets). The next milestone of an epic is its first one not done.",
     "",
-    ...laddersOf(milestones).flatMap(ladderSection),
+    ...epicsOf(milestones).flatMap(epicSection),
     ...(proposed.length > 0 ? proposedSection : []),
   ]
 }
