@@ -133,7 +133,7 @@ Sync is not reachable from a cold start today (#18).
 
 ## Town grid (#208)
 
-[ADR 0046](../adr/0046-from-island-to-town-grid-in-milestones.md) M3, [ADR 0027](../adr/0027-generator-load-is-a-resisting-torque.md). One frequency for the whole town grid (`PowerPlantState.Grid`, `GridTick` in `src/context/Grid.ts`): no angle, no tie line. Constants `CstGrid`, figures in [design-basis.md](design-basis.md).
+[ADR 0046](../adr/0046-from-island-to-town-grid-in-milestones.md) M3, [ADR 0027](../adr/0027-generator-load-is-a-resisting-torque.md). One frequency for the whole town grid (`PowerPlantState.Grid`, `GridTick` in `src/context/Grid.ts`): no angle, no tie line. Constants `CstGrid`, figures in [design-basis.md](design-basis.md), research in the [M3 note](../research/2026-11-grid-m3.md).
 
 - **Swing equation** on the whole system, explicit Euler at 0.1 s: `2·H/f₀ · df/dt = (plant + rest of the grid − load at f) / S`, with S = 1200 MW (`SystemSize`) and H = 4 s (`InertiaConstant`). A shortfall of ΔP starts at a RoCoF of ΔP/S · f₀/(2H): 0.31 Hz/s for 60 MW.
 - **Balance** (`gridBalanceOf`): the plant puts in its gross `electricOutput` while the generator breaker is closed (negative while motoring), else 0. The load is the town demand (1000 MW, `TownDemand`, constant) plus the auxiliary load whenever the auxiliary bus is fed from the grid side (the grid supply breaker closed, or the unit aux and generator breakers both closed); not in house load operation or on the diesel alone.
