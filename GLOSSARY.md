@@ -82,6 +82,14 @@ _Avoid_: Load controller, governor, MW PID
 **Motoring**:
 The generator on the grid taking power instead of giving it: too little steam to cover the shaft loss, so the grid turns the shaft and the electric output reads below zero (5.0 MW in with the valve shut). Reverse power protection is the relay that ends it.
 _Avoid_: Reverse load, negative generation
+
+**Reverse power**:
+The protection relay (ANSI 32) that opens the generator breaker when the generator motors: it picks up below minus half the motoring power (−2.5 MW). Its sequential stage acts after 3 s while the turbine is tripped; its backup stage acts after 20 s of motoring without a trip and trips the turbine too. It needs control power from the Safety bus. The REVERSE POWER tile lights when it opens the breaker.
+_Avoid_: Reverse power trip (it is a breaker opening; only the backup stage trips the turbine), anti-motoring
+
+**Sequential trip**:
+The order of a non-fault turbine trip: the valves shut first and the generator breaker opens only once reverse power proves the shaft is no longer driven, so it cannot overspeed. Every turbine trip in the sim goes this way.
+_Avoid_: Delayed trip, sequential stop
 _Avoid_: Ramp rate (that is the run-up rate), load ramp
 
 **Generator breaker**:

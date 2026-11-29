@@ -168,6 +168,9 @@ export function syncOutputMW(steamFlow: number, enthalpyDrop: number): number {
   return ((shaftPower - noLoadPower) * CstTurbine.GeneratorEfficiency) / 1e6
 }
 
+// MW the generator draws from the grid to turn the shaft at sync speed with no steam: the shaft loss at 3000 rpm (#202)
+export const motoringPowerMW: number = -syncOutputMW(0, 0)
+
 /**
  * Calculates the RPM of the turbine after one tick from the shaft power the steam delivers.
  * Shaft power P = flow x enthalpy drop x isentropic efficiency (W). Torque follows T = (P / ω_s)(2 − ω / ω_s):

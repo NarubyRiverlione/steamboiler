@@ -16,15 +16,17 @@ const coolingFullyOpen: PowerPlantAction = {
   payload: { recirculationPumpValvePosition: 1 },
 }
 
-// From the synchronised turbine: gas off and the bypass fully open, so the steam draw takes the boiler down to the
-// main steam valve's minimum pressure with the turbine valve still open. Nobody acts after that (ADR 0026).
+// From the turbine held at 3000 rpm with the generator breaker open: gas off and the bypass fully open, so the steam draw
+// takes the boiler down to the main steam valve's minimum pressure with the turbine valve still open. Nobody acts after
+// that (ADR 0026). Off the grid, so the closure is the only trip: synchronised, the MW controller lags this fast fall and
+// the reverse power backup stage trips the turbine first, at about 18 bar (#202); `short-of-gas` has the closure on the grid.
 export const lowPressureClose: Scenario = {
   name: "low-pressure-close",
   description:
-    "From the turbine-sync snapshot, knob turned fully down, bypass and cooling water fully open: at 10 bar the main steam valve closes, the turbine trips and no steam leaves after that",
+    "From the turbine-runup snapshot (Hold at 3000 rpm, breaker open), knob turned fully down, bypass and cooling water fully open: at 10 bar the main steam valve closes, the turbine trips and no steam leaves after that",
   duration: 1800,
   sampleEvery: 1,
-  initial: loadSnapshot("turbine-sync"),
+  initial: loadSnapshot("turbine-runup"),
   actions: [
     { at: 0, action: gasOff },
     { at: 0, action: bypassFullyOpen },

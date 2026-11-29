@@ -3,10 +3,11 @@ import { BusPumps, isBusLive, restorePumps, stopPumps } from "./AuxiliaryBus"
 import { DieselTick } from "./Diesel"
 import { EmergencyDieselTick } from "./EmergencyDiesel"
 import { auxiliaryLoadOf } from "./AuxiliaryLoad"
-import { settleEmergencyChain, isVitalBusLive, upsChargeAfter } from "./SafetyBus"
+import { settleEmergencyChain, isSafetyBusLive, isVitalBusLive, upsChargeAfter } from "./SafetyBus"
 import { rotorTurns, TurningGearTick } from "./Turbine/TurningGear"
 import { GlandSteamTick, glandSteamMass } from "./Turbine/GlandSteam"
 import { CondenserTick } from "./Condenser/CondenserTick"
+import { ReversePowerTick } from "./Turbine/ReversePower"
 import TurbineTick, { MainSteamValveLowPressureClosure, TurbineTripOnLowOil, TurbineTripWhenOpen } from "./Turbine/TurbineTick"
 import BoilerTick, { BoilerBurnerTrip, BoilerLevelHighTrip, BoilerRemoveSteam, BoilerVent, isAtBoilerHighHigh } from "./Boiler/BoilerTick"
 
@@ -208,12 +209,17 @@ export default function PowerPlantTick(entry: PowerPlantState): PowerPlantState 
   }
   
   // Update turbine state with the new flow values
-  const updatedTurbineState: TurbineState = {
-    ...turbineNewState,
-    bypassSteamFlowOut: turbineResult.turbineState.bypassSteamFlowOut,
-    turbineSteamFlowOut: turbineResult.turbineState.turbineSteamFlowOut,
-  }
-  
+  // Reverse power (#202): this tick's output times the relay; it opens the generator breaker on the Safety bus of the tick's start
+  const updatedTurbineState: TurbineState = ReversePowerTick(
+    {
+      ...turbineNewState,
+      bypassSteamFlowOut: turbineResult.turbineState.bypassSteamFlowOut,
+      turbineSteamFlowOut: turbineResult.turbineState.turbineSteamFlowOut,
+    },
+    isSafetyBusLive(supplied),
+  )
+
+
   const ticked: BusPumps = { Condenser: condenserNewState, Deaerator: deaeratorNewState, Oil: oilNewState }
   const pumps: BusPumps = deadBus ? restorePumps(supplied, ticked, levelHighHigh, deaeratorHighHigh) : ticked
   const next: PowerPlantState = {

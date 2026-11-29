@@ -111,6 +111,10 @@ export const CstSimulation = {
     // MW controller (#201, ADR 0027): pure integral on the turbine valve while synchronised; valve pu/s per pu of rated output error
     MwControllerKi: 0.05, // a 20 s reset (sourced 0.005-0.2, IEEE PES-TR1 LCFB1, NERC 2019; design-basis.md)
     LoadSetpointLimit: 200, // MW: top of the 180-200 MWe class the utilities are sized for, so the steam limits the load, not the setpoint (design-basis.md)
+    // Reverse power relay (#202, ADR 0027): the pickup is minus half the motoring power (motoringPowerMW); the delays below
+    ReversePowerPickupShare: 0.5, // of the motoring power (SEL citing IEEE C37.102; design-basis.md)
+    ReversePowerSequentialDelay: 3, // s, armed only while the turbine is tripped (Basler, search snippet only: an estimate)
+    ReversePowerBackupDelay: 20, // s, motoring without a turbine trip (inside ABB's sourced 5-30 s)
   },
 }
 

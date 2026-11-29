@@ -222,6 +222,10 @@ describe("scenario registry", () => {
       "full-load-rejection",
       "house-load-short",
       "unit-aux-transfer",
+      "vacuum-trip-load",
+      "reverse-power-backup",
+      "short-of-gas",
+      "safety-bus-dead-trip",
     ])
     for (const [name, s] of Object.entries(scenarios)) expect(s.name).toBe(name)
   })

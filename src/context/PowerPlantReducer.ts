@@ -13,6 +13,7 @@ import { isAtBoilerHighHigh, isBelowBurnerLowLow, metalEnergyOf } from "./Boiler
 import { resetTrip } from "./tripReset"
 import { isBusLive } from "./AuxiliaryBus"
 import { isReadyToClose } from "./EmergencyDiesel"
+import { openedGeneratorBreaker } from "./Turbine/GeneratorBreaker"
 import { dieselBreakerCloseRefusal, hasCoolingPower, openDieselBreaker, stopDiesel } from "./Diesel"
 import { isSafetyBusLive, isVitalBusLive, settleEmergencyChain } from "./SafetyBus"
 import { turningGearRefusal } from "./Turbine/TurningGear"
@@ -118,6 +119,9 @@ export const makeInitialState = (boilerStartVolume: number = CstBoiler.StartWate
     autoSync: false, // #203
     pidIntegralError: 0,
     turbineTripped: false,
+    sequentialReversePowerTime: 0,
+    backupReversePowerTime: 0,
+    reversePowerTripped: false,
     turningGearEngaged: false,
     glandSteamOn: false, // the glands unsealed (ADR 0047)
     glandSteamShutOff: false,
@@ -362,7 +366,8 @@ const handlers: { [T in ActionType]: Handler<T> } = {
     const { generatorBreaker: wasClosed } = state.Turbine
     if (wasClosed) return openGeneratorBreaker(state)
     if (generatorBreakerCloseRefusal(state.Turbine)) return state
-    return withTurbine(state, { generatorBreaker: true, speedMode: "synchronised", runUpPoint: CstTurbine.SyncRPM, speedReference: CstTurbine.SyncRPM, pidIntegralError: 0 })
+    // A new sync puts out the REVERSE POWER tile (#202)
+    return withTurbine(state, { generatorBreaker: true, speedMode: "synchronised", runUpPoint: CstTurbine.SyncRPM, speedReference: CstTurbine.SyncRPM, pidIntegralError: 0, reversePowerTripped: false })
   },
   // The auto-sync turn switch (#203): on only in Hold at 3000 rpm, off always; the vital bus feeds it, dead it ignores commands
   SET_AUTO_SYNC: (state, { payload: { on } }) => {
@@ -375,14 +380,6 @@ const handlers: { [T in ActionType]: Handler<T> } = {
   //#endregion
 }
 
-// Hold at sync speed: a load rejection is caught by the speed controls (#135, #201, ADR 0027)
-const holdAtSync: Pick<TurbineState, "speedMode" | "runUpPoint" | "pidIntegralError" | "speedReference"> = {
-  speedMode: "hold",
-  runUpPoint: CstTurbine.SyncRPM,
-  pidIntegralError: 0,
-  speedReference: CstTurbine.SyncRPM,
-}
-
 // Back to Free: the integral is cleared and the reference follows the speed
 const freeAt = (rpm: number): Pick<TurbineState, "speedMode" | "pidIntegralError" | "speedReference"> => ({
   speedMode: "free",
@@ -392,14 +389,8 @@ const freeAt = (rpm: number): Pick<TurbineState, "speedMode" | "pidIntegralError
 
 // The one way a breaker opens, shared by the normal open and the local trip
 const openGridSupplyBreaker = (state: PowerPlantState): PowerPlantState => (state.gridSupplyBreaker ? { ...state, gridSupplyBreaker: false } : state)
-// With the unit aux breaker closed the generator goes on to carry the bus alone (house load operation): the governor stays in force and the tick sets the load.
-// Otherwise Synchronised ends in Hold at sync speed; Free (after a trip) stays Free (#201)
-const openGeneratorBreaker = (state: PowerPlantState): PowerPlantState => {
-  const opened: Partial<TurbineState> = { generatorBreaker: false, loadSetpoint: 0, loadReference: 0 }
-  if (state.Turbine.unitAuxBreaker) return withTurbine(state, opened)
-  const mode: Partial<TurbineState> = state.Turbine.speedMode === "synchronised" ? holdAtSync : {}
-  return withTurbine(state, { ...opened, electricOutput: 0, ...mode })
-}
+// The generator breaker opening is shared with the reverse power relay (#202)
+const openGeneratorBreaker = (state: PowerPlantState): PowerPlantState => ({ ...state, Turbine: openedGeneratorBreaker(state.Turbine) })
 // With the generator breaker open the generator is unloaded when this opens: back to Free, like any breaker opened by hand (#135)
 const openUnitAuxBreaker = (state: PowerPlantState): PowerPlantState => {
   if (!state.Turbine.unitAuxBreaker) return state

@@ -76,6 +76,9 @@ export type TurbineState = {
   autoSync: boolean // The auto-sync turn switch: raises the speed reference to SyncRPM + AutoSyncOffset, closes the generator breaker in the slip window, then turns itself off (#203, ADR 0027)
   pidIntegralError: number // Ramp up / Hold PID accumulated rpm error (rpm·s, clamped to ±1)
   turbineTripped: boolean // set by a turbine trip, cleared only by a trip reset
+  sequentialReversePowerTime: number // s the reverse power relay has picked up with the turbine tripped (the sequential stage, #202)
+  backupReversePowerTime: number // s the reverse power relay has picked up, tripped or not (the backup stage, #202)
+  reversePowerTripped: boolean // set when either reverse power stage opens the generator breaker, cleared by the next close (#202): the REVERSE POWER tile
   turningGearEngaged: boolean // the turning gear holds the stopped rotor at a few rpm; the valve cannot open on a stopped rotor off the gear (ADR 0051)
   glandSteamOn: boolean // gland seal steam, an operator switch: the glands are sealed while it is on (ADR 0047)
   glandSteamShutOff: boolean // set when the plant shut the steam off because the rotor stopped, cleared when the steam is admitted again; an operator switch-off does not set it (ADR 0047)

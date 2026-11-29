@@ -107,6 +107,9 @@
     "autoSync": false,
     "pidIntegralError": 0.0011771721050080357,
     "turbineTripped": false,
+    "sequentialReversePowerTime": 0,
+    "backupReversePowerTime": 0,
+    "reversePowerTripped": false,
     "turningGearEngaged": false,
     "glandSteamOn": true,
     "glandSteamShutOff": false
