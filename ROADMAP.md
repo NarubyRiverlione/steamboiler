@@ -52,14 +52,14 @@ Next: the first ready ticket with nothing under Waiting on, in the theme you pic
 
 ## Electrical: auxiliary load, grid supply, vital bus, UPS
 
-Next: nothing ready (every ticket is waiting or needs triage).
+Next: [#208](https://github.com/NarubyRiverlione/steamboiler/issues/208) Grid frequency model: one frequency, inertia, town demand, damping
 
 | # | Ticket | Status | Waiting on | Unblocks |
 | - | ------ | ------ | ---------- | -------- |
 | 1 | [#186](https://github.com/NarubyRiverlione/steamboiler/issues/186) Diesel generator fuel: a day tank and run time | needs-triage |  |  |
 | 2 | [#193](https://github.com/NarubyRiverlione/steamboiler/issues/193) Local mechanical trips: their case is back since #196 (Safety bus dead with the Auxiliary bus live) | needs-triage |  |  |
 | 3 | [#194](https://github.com/NarubyRiverlione/steamboiler/issues/194) Unit aux breaker: local mechanical trip | needs-triage |  |  |
-| 4 | [#208](https://github.com/NarubyRiverlione/steamboiler/issues/208) Grid frequency model: one frequency, inertia, town demand, damping | needs-triage |  | [#185](https://github.com/NarubyRiverlione/steamboiler/issues/185) [#209](https://github.com/NarubyRiverlione/steamboiler/issues/209) [#210](https://github.com/NarubyRiverlione/steamboiler/issues/210) [#211](https://github.com/NarubyRiverlione/steamboiler/issues/211) [#212](https://github.com/NarubyRiverlione/steamboiler/issues/212) [#213](https://github.com/NarubyRiverlione/steamboiler/issues/213) [#214](https://github.com/NarubyRiverlione/steamboiler/issues/214) |
+| 4 | [#208](https://github.com/NarubyRiverlione/steamboiler/issues/208) Grid frequency model: one frequency, inertia, town demand, damping | ready-for-agent |  | [#185](https://github.com/NarubyRiverlione/steamboiler/issues/185) [#209](https://github.com/NarubyRiverlione/steamboiler/issues/209) [#210](https://github.com/NarubyRiverlione/steamboiler/issues/210) [#211](https://github.com/NarubyRiverlione/steamboiler/issues/211) [#212](https://github.com/NarubyRiverlione/steamboiler/issues/212) [#213](https://github.com/NarubyRiverlione/steamboiler/issues/213) [#214](https://github.com/NarubyRiverlione/steamboiler/issues/214) |
 | 5 | [#185](https://github.com/NarubyRiverlione/steamboiler/issues/185) Diesel generator shaft model: inertia, governor, overload as a speed fall | needs-triage | [#208](https://github.com/NarubyRiverlione/steamboiler/issues/208) |  |
 | 6 | [#209](https://github.com/NarubyRiverlione/steamboiler/issues/209) Rest of the grid: droop response and a finite headroom | needs-triage | [#208](https://github.com/NarubyRiverlione/steamboiler/issues/208) | [#210](https://github.com/NarubyRiverlione/steamboiler/issues/210) [#212](https://github.com/NarubyRiverlione/steamboiler/issues/212) |
 | 7 | [#210](https://github.com/NarubyRiverlione/steamboiler/issues/210) Plant droop with a frequency bias on the MW controller | needs-triage | [#208](https://github.com/NarubyRiverlione/steamboiler/issues/208) [#209](https://github.com/NarubyRiverlione/steamboiler/issues/209) |  |
