@@ -2,13 +2,13 @@
 
 **Status: accepted.** Sets the direction for the `electrical` theme; replaces the parked #108. M1 was grilled on 2026-11-28 and [ADR 0027](0027-generator-load-is-a-resisting-torque.md) rewritten in place with its decisions; built by #201, #202 and #203.
 
-The plant runs as an island today: with the breaker closed, the load is a resisting torque on a free shaft and the speed PID follows the sag (ADR 0027). The end goal is a plant that serves a **town grid**: a town whose demand follows a day-night cycle, fed by the plant and by the rest of the grid. The way there is a ladder of milestones, each a set of small tickets tracked as a GitHub milestone.
+The plant runs as an island today: with the breaker closed, the load is a resisting torque on a free shaft and the speed PID follows the sag (ADR 0027). The end goal is a plant that serves a **town grid**: a town whose demand follows a day-night cycle, fed by the plant and by the rest of the grid. The way there is an epic of milestones, each a set of small tickets tracked as a GitHub milestone.
 
 ## Decisions
 
 - **Town grid:** the plant feeds a town grid of finite size, with a demand of its own and the **rest of the grid** as one aggregate supplier that is always there. Other suppliers are not modelled one by one, so there is always a live grid to sync to.
 - **Island** from now on means **house load operation**: the generator breaker (the tie to the grid) open and the unit aux breaker closed, the generator feeding only the plant's own pumps.
-- **Ladder:**
+- **Milestones:**
   - **M1, on the grid with auto-sync:** an auto-sync turn switch trims the speed and closes the breaker itself; the closed breaker holds the speed (a stiff grid); the load setpoint drives the valve through a MW controller; reverse power (the generator motoring) past a delay trips the turbine and opens the breaker; the vacuum and overspeed trips are re-checked (with the speed held, overspeed can only follow a breaker opening, a load rejection). No basic load on close: #139 was closed as not planned, the auxiliary bus of M2 replaces it. The decisions (a pure integral MW controller, the output from the steam, a 0 to +4 rpm positive-slip close window with no phase, no excitation) are in ADR 0027; tickets #201, #202, #203.
   - **M2, the plant's own power:** auxiliary load and net output; the auxiliary bus fed by the grid supply, the unit aux breaker or the diesel ([ADR 0053](0053-the-auxiliary-bus-is-fed-by-the-grid-or-the-generator.md)); the onsite diesel generator and a start from it (#169, decisions in ADR 0053); house load operation (#140, #141, #142). The six rated powers of #140 are estimated in [the research note](../research/2026-11-auxiliary-power.md), with a source only where one was found (the turning gear motor).
   - **M3, the town grid:** finite grid inertia; the frequency follows the balance of demand against the plant plus the rest of the grid; governor droop.

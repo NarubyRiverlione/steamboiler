@@ -62,7 +62,7 @@ sim/                                  # headless scenario runner, see headless-r
 ├── scenarios/                        # one file per scenario, registered in index.ts
 ├── snapshots/                        # committed start states (JSON)
 └── reports/                          # generated CSV + HTML, git-ignored
-scripts/roadmap.ts                    # generates ROADMAP.md from the GitHub issues
+scripts/roadmap.ts                    # generates ROADMAP.md from the GitHub issues and milestones
 ```
 
 ## Conventions

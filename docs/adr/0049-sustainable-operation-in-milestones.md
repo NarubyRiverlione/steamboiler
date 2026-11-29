@@ -18,9 +18,9 @@ The idea is **sustainable operation**: the player runs one plant for a long time
 - **Things that are free today get a price:** gas burned into the bypass while the casing warms, a forgotten prewarm, a trip and its restart, running above rated.
 - **Long-term play needs save and load:** one plant carries its history across sessions.
 
-## Ladder (draft)
+## Milestones (draft)
 
-- **M1, save and load:** the plant state and its history saved and resumed. The full state is plain JSON already: the presets load committed snapshots (`sim/snapshots/`, `src/context/startPresets.ts`), a tick depends only on its input state, and a loaded snapshot is checked against the current state shape (`shapeErrors`). A simple version could come earlier as a release rung.
+- **M1, save and load:** the plant state and its history saved and resumed. The full state is plain JSON already: the presets load committed snapshots (`sim/snapshots/`, `src/context/startPresets.ts`), a tick depends only on its input state, and a loaded snapshot is checked against the current state shape (`shapeErrors`). A simple version could come earlier as a release milestone.
 - **M2, the operating record:** every limit that is alarm-only today logs its excursions (how long, how far over).- **M3, the account:** fuel cost now; income once Electrical M1 exists.
 - **M4, wear as cost:** sourced life consumption per component: drum (heating rate), rotor (mismatch), last-stage blades (wet exhaust), superheater tubes (overtemperature), deaerator corrosion (#114).
 - **M5, gross damage:** forced outage, repair time and repair cost.
@@ -43,7 +43,7 @@ The idea is **sustainable operation**: the player runs one plant for a long time
 
 ## Consequences (if accepted)
 
-- ADR 0052's deferred "Saving the game" is taken up here, or by an earlier release rung.
+- ADR 0052's deferred "Saving the game" is taken up here, or by an earlier release milestone.
 - ADR 0006 gains a cost for the heating rate: its "nothing else happens" ends with M4.
 - ADR 0046 M7 is redrawn depending on open questions 1 and 2.
 - #114's damage model becomes part of M4.

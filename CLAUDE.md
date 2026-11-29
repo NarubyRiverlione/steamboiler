@@ -23,7 +23,7 @@ Simulation core is pure functions in `src/context/` (`PowerPlantTick`, `BoilerTi
 - `pnpm test` (unit, golden, edge) · `pnpm test:unit` · `pnpm test:sim:golden` · `pnpm test:sim:edge` · `pnpm test:perf` (speed guard, not in `pnpm test`) · `pnpm lint` (eslint + tsc)
 - `pnpm sim [scenario]` — headless run, writes CSV + HTML to `sim/reports/`
 - `pnpm sim:snapshots` — regenerate `sim/snapshots/` (a test fails when stale)
-- `pnpm roadmap` — regenerate `ROADMAP.md` from GitHub issues
+- `pnpm roadmap` — regenerate `ROADMAP.md` from GitHub issues and milestones
 
 ## Tickets
 
