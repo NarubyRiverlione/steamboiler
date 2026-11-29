@@ -17,7 +17,7 @@ const holdAtSync: Pick<TurbineState, "speedMode" | "runUpPoint" | "pidIntegralEr
 
 // With the unit aux breaker closed the generator goes on to carry the bus alone (house load operation): the governor stays in force and the tick sets the load.
 // Otherwise Synchronised ends in Hold at sync speed; Free (after a trip) stays Free (#201)
-export function openGeneratorBreaker(turbine: TurbineState): TurbineState {
+export function openedGeneratorBreaker(turbine: TurbineState): TurbineState {
   const opened: TurbineState = { ...turbine, generatorBreaker: false, loadSetpoint: 0, loadReference: 0 }
   if (turbine.unitAuxBreaker) return opened
   const mode: Partial<TurbineState> = turbine.speedMode === "synchronised" ? holdAtSync : {}

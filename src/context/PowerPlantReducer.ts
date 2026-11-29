@@ -13,7 +13,7 @@ import { isAtBoilerHighHigh, isBelowBurnerLowLow, metalEnergyOf } from "./Boiler
 import { resetTrip } from "./tripReset"
 import { isBusLive } from "./AuxiliaryBus"
 import { isReadyToClose } from "./EmergencyDiesel"
-import { openGeneratorBreaker as openedGeneratorBreaker } from "./Turbine/GeneratorBreaker"
+import { openedGeneratorBreaker } from "./Turbine/GeneratorBreaker"
 import { dieselBreakerCloseRefusal, hasCoolingPower, openDieselBreaker, stopDiesel } from "./Diesel"
 import { isSafetyBusLive, isVitalBusLive, settleEmergencyChain } from "./SafetyBus"
 import { turningGearRefusal } from "./Turbine/TurningGear"

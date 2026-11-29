@@ -5,7 +5,7 @@
 import { CstSimulation } from "../const"
 import { TurbineState } from "../PowerPlantState"
 import { motoringPowerMW } from "../../utils/turbineCalculations"
-import { openGeneratorBreaker } from "./GeneratorBreaker"
+import { openedGeneratorBreaker } from "./GeneratorBreaker"
 import { turbineTrip } from "./TurbineTick"
 
 const { CstTurbine } = CstSimulation
@@ -15,6 +15,25 @@ export const ReversePowerPickup: number = -CstTurbine.ReversePowerPickupShare * 
 
 // Half a tick of slack, so a delay that is a whole number of ticks is reached on that tick despite the float sum
 const isPast = (time: number, delay: number): boolean => time >= delay - CstSimulation.DeltaTime / 2
+
+type RelayTimers = Pick<TurbineState, "sequentialReversePowerTime" | "backupReversePowerTime">
+
+const timersCleared: RelayTimers = { sequentialReversePowerTime: 0, backupReversePowerTime: 0 }
+
+// One tick more on each timer: the sequential one only while the turbine is tripped, the backup one always
+const timersAfter = ({ turbineTripped, sequentialReversePowerTime, backupReversePowerTime }: TurbineState): RelayTimers => ({
+  sequentialReversePowerTime: turbineTripped ? sequentialReversePowerTime + CstSimulation.DeltaTime : 0,
+  backupReversePowerTime: backupReversePowerTime + CstSimulation.DeltaTime,
+})
+
+// Past either delay the breaker opens; the backup stage also trips a turbine that is not tripped yet
+function stagesActed(timed: TurbineState): TurbineState {
+  const sequential: boolean = isPast(timed.sequentialReversePowerTime, CstTurbine.ReversePowerSequentialDelay)
+  const backup: boolean = isPast(timed.backupReversePowerTime, CstTurbine.ReversePowerBackupDelay)
+  if (!sequential && !backup) return timed
+  const tripped: TurbineState = timed.turbineTripped ? timed : { ...timed, ...turbineTrip }
+  return { ...openedGeneratorBreaker(tripped), ...timersCleared, reversePowerTripped: true }
+}
 
 /**
  * One tick of the relay, after the turbine has its output for the tick. The sequential stage (armed only while the turbine
@@ -27,17 +46,7 @@ const isPast = (time: number, delay: number): boolean => time >= delay - CstSimu
  */
 export function ReversePowerTick(turbine: TurbineState, controlPower: boolean): TurbineState {
   const pickedUp: boolean = turbine.generatorBreaker && turbine.electricOutput < ReversePowerPickup
-  if (!pickedUp) return { ...turbine, sequentialReversePowerTime: 0, backupReversePowerTime: 0 }
-  const { DeltaTime } = CstSimulation
-  const timed: TurbineState = {
-    ...turbine,
-    sequentialReversePowerTime: turbine.turbineTripped ? turbine.sequentialReversePowerTime + DeltaTime : 0,
-    backupReversePowerTime: turbine.backupReversePowerTime + DeltaTime,
-  }
-  if (!controlPower) return timed
-  const sequential: boolean = turbine.turbineTripped && isPast(timed.sequentialReversePowerTime, CstTurbine.ReversePowerSequentialDelay)
-  const backup: boolean = isPast(timed.backupReversePowerTime, CstTurbine.ReversePowerBackupDelay)
-  if (!sequential && !backup) return timed
-  const tripped: TurbineState = backup && !turbine.turbineTripped ? { ...timed, ...turbineTrip } : timed
-  return { ...openGeneratorBreaker(tripped), sequentialReversePowerTime: 0, backupReversePowerTime: 0, reversePowerTripped: true }
+  if (!pickedUp) return { ...turbine, ...timersCleared }
+  const timed: TurbineState = { ...turbine, ...timersAfter(turbine) }
+  return controlPower ? stagesActed(timed) : timed
 }
