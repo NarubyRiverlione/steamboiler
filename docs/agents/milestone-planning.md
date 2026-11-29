@@ -37,7 +37,7 @@ Nothing lands on the tracker or in the repo until the owner agrees; the owner pl
   gh api --method POST repos/NarubyRiverlione/steamboiler/milestones -f title="..." -f description="..."
   gh issue edit <n> --milestone "<title>"
   ```
-- Assign the existing tickets. Milestones do not change `ROADMAP.md`; the theme label and the blocked-by links still order the work.
+- Assign the existing tickets. `pnpm roadmap` shows the milestones as ladders in the Milestones section on top of `ROADMAP.md`, parsed from the title pattern above and with the status taken from the ticket counts; the theme label and the blocked-by links still order the work.
 
 ## 5. Keep, rewrite or close the existing tickets
 

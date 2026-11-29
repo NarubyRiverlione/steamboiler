@@ -27,6 +27,16 @@ jobs:
           node-version: 24
           cache: pnpm
 
+      # Release gate: a pull request into main updates the README's "Where we are" for the release.
+      - name: README updated for the release
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+          if git diff --quiet FETCH_HEAD HEAD -- README.md; then
+            echo "::error file=README.md::A release updates README.md (Where we are, Where we are going) against the Milestones section of ROADMAP.md."
+            exit 1
+          fi
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
