@@ -47,6 +47,7 @@ So the steam flow is about right, but the model turns it into speed far too slow
 - **Hold stays on** if the speed leaves the ±5 rpm window: pulling it back is the PID's job. Switching to Free is always allowed.
 - **Up only:** there is no ramp down. To slow down, the operator switches to Free and closes the valve.
 - **No minimum time at a point:** the sim has no rotor temperature for a soak to act on, so a forced wait would only be a timer.
+- **Auto-sync (#203):** in Hold at 3000 rpm the auto-sync switch raises the Hold reference to 3000 + `AutoSyncOffset` (3 rpm) until the breaker closes ([ADR 0027](0027-generator-load-is-a-resisting-torque.md)).
 - **Synchronised carries load (#135, #201):** closing the breaker enters it, with the speed mode and run-up point locked while the breaker is closed. On the grid the speed is held and the MW controller moves the valve toward the load reference ([ADR 0027](0027-generator-load-is-a-resisting-torque.md)); the Ramp up / Hold PID is not used. Opening the generator breaker, by hand or by the local trip, goes to Hold at 3000 rpm, so a load rejection stays governed; so does the unit aux breaker opening on its own (speed outside ±2 rpm) in house load operation, where the auxiliary load is a resisting torque on the shaft (#71) and the Hold PID carries it. A trip goes to Free.
 
 ### Realism rule

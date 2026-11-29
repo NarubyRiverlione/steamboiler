@@ -8,6 +8,9 @@ const { CstCondenser, CstTurbine } = CstSimulation
 export const isAtSyncSpeed = (rpm: number): boolean =>
   Math.abs(rpm - CstTurbine.SyncRPM) <= CstTurbine.BreakerRPMMargin
 
+// The generator breaker's close window (#203, ADR 0027): slip 0 to +SyncSlipMax rpm, the generator at or above the grid, never below
+export const isInSyncWindow = (rpm: number): boolean => rpm >= CstTurbine.SyncRPM && rpm <= CstTurbine.SyncRPM + CstTurbine.SyncSlipMax
+
 // Generator frequency in Hz, set by shaft speed alone: f = rpm x poles / 120
 export const generatorFrequency = (rpm: number): number => (rpm * CstTurbine.GeneratorPoles) / 120
 
@@ -124,13 +127,18 @@ export function loadSetpointRefusal({ generatorBreaker }: TurbineState): string 
   return generatorBreaker ? undefined : "Close the generator breaker first"
 }
 
-// Why the generator breaker cannot close, or undefined when it can: only inside the synchronising window (SyncRPM ± BreakerRPMMargin).
+// Why the generator breaker cannot close, or undefined when it can: only inside the positive-slip window (0 to +SyncSlipMax rpm, #203).
 // Opening is never refused. The safety bus rule (control power, ADR 0053) is separate and shows no reason.
 export function generatorBreakerCloseRefusal({ generatorBreaker, rpm }: TurbineState): string | undefined {
-  return generatorBreaker || isAtSyncSpeed(rpm) ? undefined : "Speed is outside the synchronising window"
+  return generatorBreaker || isInSyncWindow(rpm) ? undefined : "Slip is outside the synchronising window (0 to +4 rpm)"
 }
 
-// The same window for the unit aux breaker (#189)
+// Why auto-sync cannot be turned on, or undefined when it can: only in Hold at the 3000 rpm run-up point with the breaker open (#203). Turning it off is never refused.
+export function autoSyncRefusal({ speedMode, runUpPoint, generatorBreaker }: TurbineState): string | undefined {
+  return !generatorBreaker && speedMode === "hold" && runUpPoint === CstTurbine.SyncRPM ? undefined : "Hold at 3000 rpm with the breaker open first"
+}
+
+// The unit aux breaker keeps the ±BreakerRPMMargin window breaker (#189)
 export function unitAuxBreakerCloseRefusal({ unitAuxBreaker, rpm }: TurbineState): string | undefined {
   return unitAuxBreaker || isAtSyncSpeed(rpm) ? undefined : "Speed is outside the synchronising window"
 }

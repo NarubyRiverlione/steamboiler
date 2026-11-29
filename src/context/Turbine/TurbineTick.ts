@@ -6,6 +6,7 @@ import {
   isAboveVacuumLimit,
   isAtOverspeed,
   isAtSyncSpeed,
+  isInSyncWindow,
   isMwControlled,
   isWithinHoldWindow,
   loadAfter,
@@ -45,15 +46,36 @@ function TurbineTick(
   rollPermissive = true,
   auxiliaryLoad = 0,
 ): TurbineState {
-  const { ticked, newRPM, connected } = shaftTick(turbineState, boilerPressure, condenserPressure, extractionFlow, steamTemperature, auxiliaryLoad)
+  const shaft: ShaftTick = shaftTick(turbineState, boilerPressure, condenserPressure, extractionFlow, steamTemperature, auxiliaryLoad)
+  const { newRPM, connected } = shaft
 
   // Above the vacuum limit (ADR 0003) or at the overspeed limit (ADR 0040) an open valve trips
-  if (isTripCondition(newRPM, condenserPressure) && turbineState.turbineValvePosition > 0) return { ...ticked, ...turbineTrip }
+  if (isTripCondition(newRPM, condenserPressure) && turbineState.turbineValvePosition > 0) return { ...shaft.ticked, ...turbineTrip }
 
+  const ticked: TurbineState = autoSyncTick(shaft.ticked, newRPM)
   const maxPosition: number =
     turbineState.turbineTripped || !rollPermissive ? turbineState.turbineValvePosition : maxTurbineValvePosition(turbineState.turbineValvePosition, condenserPressure)
   if (isMwControlled(ticked)) return { ...ticked, turbineValvePosition: mwControllerValve(ticked, maxPosition) }
   return { ...ticked, ...speedControlTick(turbineState, newRPM, connected, maxPosition) }
+}
+
+// Auto-sync (#203, ADR 0027): in Hold, the breaker closes at once when the slip is in the window, at 0 MW, entering Synchronised, and the
+// switch turns itself off. It also turns itself off when the turbine leaves Hold (a trip) or the breaker was closed by hand.
+function autoSyncTick(turbineState: TurbineState, newRPM: number): TurbineState {
+  if (!turbineState.autoSync) return turbineState
+  if (turbineState.generatorBreaker || turbineState.speedMode !== "hold") return { ...turbineState, autoSync: false }
+  if (!isInSyncWindow(newRPM)) return turbineState
+  return {
+    ...turbineState,
+    autoSync: false,
+    generatorBreaker: true,
+    speedMode: "synchronised",
+    runUpPoint: CstTurbine.SyncRPM,
+    speedReference: CstTurbine.SyncRPM,
+    pidIntegralError: 0,
+    loadSetpoint: 0,
+    loadReference: 0,
+  }
 }
 
 // MW controller (#201): the valve moves toward the load reference, never past maxPosition; it holds with the main steam valve closed
@@ -132,12 +154,13 @@ function speedControlTick(
 type SpeedControl = Pick<TurbineState, "turbineValvePosition" | "pidIntegralError" | "speedMode" | "speedReference">
 
 // Turbine trip: valve fully closed, back to Free and the integral cleared, so nothing reopens it on its own
-const turbineTrip: Pick<TurbineState, keyof SpeedControl | "turbineTripped"> = {
+const turbineTrip: Pick<TurbineState, keyof SpeedControl | "turbineTripped" | "autoSync"> = {
   turbineValvePosition: 0,
   speedMode: "free",
   pidIntegralError: 0,
   speedReference: 0,
   turbineTripped: true,
+  autoSync: false,
 }
 
 // Turbine trip from outside the turbine (boiler high-high level, ADR 0041): an open valve trips, a shut one is left alone
@@ -159,25 +182,25 @@ export function MainSteamValveLowPressureClosure(turbineState: TurbineState, boi
 }
 
 // Ramp up: the reference climbs at the run-up rate and stops at the point; Hold aims at the point itself and
-// Synchronised at sync speed
-const speedReferenceAfter = (speedMode: SpeedMode, runUpPoint: number, speedReference: number): number =>
+// Synchronised at sync speed; auto-sync raises the Hold reference by AutoSyncOffset (#203)
+const speedReferenceAfter = (speedMode: SpeedMode, runUpPoint: number, speedReference: number, autoSync: boolean): number =>
   speedMode === "synchronised"
     ? CstTurbine.SyncRPM
     : speedMode === "hold"
-      ? runUpPoint
+      ? runUpPoint + (autoSync ? CstTurbine.AutoSyncOffset : 0)
       : Math.min(runUpPoint, speedReference + (CstTurbine.RunUpRate * CstSimulation.DeltaTime) / SecondsPerMinute)
 
 // Ramp up and Hold PID: the integral lives in the turbine state, the derivative uses the rpm before this tick.
 // It never moves the valve above maxPosition (the current position above the vacuum limit).
 function updateTurbineValve(turbineState: TurbineState, newRPM: number, maxPosition: number): SpeedControl {
-  const { speedMode, mainSteamValve, turbineValvePosition, pidIntegralError, rpm, runUpPoint, speedReference } = turbineState
+  const { speedMode, mainSteamValve, turbineValvePosition, pidIntegralError, rpm, runUpPoint, speedReference, autoSync } = turbineState
   // inactive (Free or Main Steam Valve closed): the integral resets and the reference follows the speed, so every
   // (re)engage starts fresh from the current speed; the mode itself stays
   if (speedMode === "free" || !mainSteamValve) {
     return { turbineValvePosition, pidIntegralError: 0, speedMode, speedReference: newRPM }
   }
 
-  const reference: number = speedReferenceAfter(speedMode, runUpPoint, speedReference)
+  const reference: number = speedReferenceAfter(speedMode, runUpPoint, speedReference, autoSync)
 
   const { valveAdjustment, newIntegralError } = calculateValveAdjustment(
     newRPM,
