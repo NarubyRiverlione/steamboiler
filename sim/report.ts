@@ -2,9 +2,9 @@ import { CstDeaerator, CstSimulation } from "../src/context/const"
 import { netOutputOf } from "../src/context/AuxiliaryLoad"
 import PowerPlantState from "../src/context/PowerPlantState"
 import { saturationTemperature } from "../src/utils/condenserCalculation"
-import { loopWater } from "./invariants"
 import { generatorFrequency } from "../src/utils/turbineCalculations"
-import { Lift, Nadir, Sample, Scenario } from "./scenario"
+import { loopWater } from "./invariants"
+import { Lift, Nadir, Sample, Scenario, trackNadir } from "./scenario"
 
 type Series = { label: string; value: (state: PowerPlantState) => number }
 // Colour code: temperature red, pressure green, volume blue, flows one hue each, valve position white, anything else amber.
@@ -806,10 +806,7 @@ const burnerTripLine = (samples: Sample[]): string => {
 
 // Without a tick-by-tick nadir (a run of samples only) the lowest sample stands in
 const lowestSample = (samples: Sample[]): Nadir | undefined =>
-  samples.reduce<Nadir | undefined>(
-    (low, { time, state }) => (low === undefined || state.Grid.frequency < low.frequency ? { time, frequency: state.Grid.frequency } : low),
-    undefined,
-  )
+  samples.reduce<Nadir | undefined>((low, { time, state }) => trackNadir(low, state, time), undefined)
 
 const nadirLine = (nadir: Nadir | undefined): string =>
   nadir === undefined ? "" : `<p class="meta">Frequency nadir ${nadir.frequency.toFixed(3)} Hz at ${clock(nadir.time)}</p>`
