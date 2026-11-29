@@ -1,7 +1,7 @@
 /**
  * Pure logic behind the Milestones section on top of ROADMAP.md: groups the GitHub milestones into
  * ladders by their title (`<Theme> M<n> <name>`, `<Theme> side track: <name>`, docs/agents/milestone-planning.md),
- * derives each rung's status from its ticket counts and lists the proposed epics from their ADRs.
+ * derives each rung's status (done only once the milestone is closed) and lists the proposed epics from their ADRs.
  */
 
 export type Milestone = {
@@ -31,10 +31,12 @@ export function parseRung(m: Milestone): Rung {
   return { ...m, ladder: m.title, rung: "—", name: m.title, order: 0 }
 }
 
-export const isDone = (m: Milestone) => m.state === "closed" || (m.open === 0 && m.closed > 0)
+// Only closing the milestone says the rung is complete: closed tickets may cover only the part drafted so far.
+export const isDone = (m: Milestone) => m.state === "closed"
 
 export function milestoneStatus(m: Milestone): string {
   if (isDone(m)) return "✔ done"
+  if (m.closed > 0 && m.open === 0) return "◐ tickets closed: close the milestone or draft more"
   if (m.closed > 0) return "◐ in progress"
   if (m.open > 0) return "○ drafted"
   return "· not drafted"
@@ -88,8 +90,8 @@ export function renderMilestones(milestones: Milestone[], adrs: Adr[], repoUrl: 
   return [
     "## Milestones",
     "",
-    "Status follows the ticket counts: done when every ticket is closed, in progress when one is, drafted when it has",
-    "only open tickets, not drafted without tickets. The next rung of a ladder is its first one not done.",
+    "Done when the milestone is closed on GitHub; otherwise the ticket counts say in progress, drafted (only open",
+    "tickets) or not drafted (no tickets). The next rung of a ladder is its first one not done.",
     "",
     ...laddersOf(milestones).flatMap(ladderSection),
     ...(proposed.length > 0 ? proposedSection : []),

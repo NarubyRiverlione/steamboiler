@@ -42,7 +42,7 @@ describe("parseRung", () => {
 
 describe("milestoneStatus", () => {
   test("follows the ticket counts", () => {
-    expect(milestoneStatus(milestone(1, "x", 0, 4))).toBe("✔ done")
+    expect(milestoneStatus(milestone(1, "x", 0, 4))).toBe("◐ tickets closed: close the milestone or draft more")
     expect(milestoneStatus(milestone(1, "x", 1, 4))).toBe("◐ in progress")
     expect(milestoneStatus(milestone(1, "x", 2, 0))).toBe("○ drafted")
     expect(milestoneStatus(milestone(1, "x", 0, 0))).toBe("· not drafted")
@@ -50,6 +50,13 @@ describe("milestoneStatus", () => {
 
   test("a closed milestone is done", () => {
     expect(milestoneStatus(milestone(1, "x", 0, 0, { state: "closed" }))).toBe("✔ done")
+  })
+})
+
+describe("next rung", () => {
+  test("an open milestone with every ticket closed is not done and stays next", () => {
+    const md = renderMilestones([milestone(1, "Turbine-aux M2 Steam", 0, 1)], [], "u").join("\n")
+    expect(md).toContain("close the milestone or draft more ← next")
   })
 })
 
@@ -68,7 +75,7 @@ describe("laddersOf", () => {
 describe("renderMilestones", () => {
   const md = renderMilestones(
     [
-      milestone(1, "Electrical M1 Grid", 0, 4, { description: "Auto-sync. ADR 0046." }),
+      milestone(1, "Electrical M1 Grid", 0, 4, { description: "Auto-sync. ADR 0046.", state: "closed" }),
       milestone(2, "Electrical M2 Town", 1, 0, { openTickets: [185, 12] }),
       milestone(3, "Electrical side track: UPS", 1, 5),
       milestone(4, "Release M1 itch.io", 0, 0, { description: "ADR 0099" }),
