@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { firstTimeWhere, runScenario, Sample } from "../scenario"
+import { runScenario, Sample } from "../scenario"
 import { runChecked } from "../scenario-checks"
 import { loadSnapshot } from "../snapshot"
 import { describeVacuumAtOpening } from "./vacuum-at-opening"
@@ -57,11 +57,14 @@ describe("turbine-sync", () => {
     expect(Turbine.generatorBreaker).toBe(false)
   })
 
-  test("the breaker closes once the speed is within the margin", () => {
-    const closedAt = firstTimeWhere(samples, (s) => s.Turbine.generatorBreaker)
-    const inSyncAt = firstTimeWhere(samples, (s) => Math.abs(s.Turbine.rpm - SyncRPM) <= BreakerRPMMargin)
-    expect(closedAt).toBeDefined()
-    expect(closedAt).toBeGreaterThanOrEqual(inSyncAt ?? Infinity)
+  test("auto-sync closes the breaker in the slip window and turns itself off (#203)", () => {
+    const closed = samples.find((s) => s.state.Turbine.generatorBreaker)
+    expect(closed).toBeDefined()
+    expect(closed?.state.Turbine.autoSync).toBe(false)
+    expect(closed?.state.Turbine.loadReference).toBe(0)
+    const before = samples.filter((s) => s.time < (closed?.time ?? 0))
+    for (const { state } of before) expect(state.Turbine.generatorBreaker).toBe(false)
+    for (const { state } of samples.filter((s) => s.time >= (closed?.time ?? 0))) expect(state.Turbine.autoSync).toBe(false)
   })
 
   test("over the last 600 s the breaker stays closed (it reopens itself outside ±2 rpm), in Hold", () => {

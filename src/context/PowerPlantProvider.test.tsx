@@ -253,6 +253,16 @@ const rows: Row[] = [
       "Turbine.loadReference": 0,
     }),
   },
+  {
+    name: "toggleAutoSync",
+    prepare: (s) => {
+      s.Turbine.generatorBreaker = false
+      s.Turbine.speedMode = "hold"
+      s.Turbine.runUpPoint = 3000
+    },
+    act: (c) => { c.toggleAutoSync(); },
+    expected: () => ({ "Turbine.autoSync": true }),
+  },
   { name: "toggleGridSupplyBreaker", act: (c) => { c.toggleGridSupplyBreaker(); }, expected: () => ({ gridSupplyBreaker: false }) },
   { name: "toggleUnitAuxBreaker", act: (c) => { c.toggleUnitAuxBreaker(); }, expected: () => ({ "Turbine.unitAuxBreaker": true, gridSupplyBreaker: false }) },
   { name: "setDieselRun", act: (c) => { c.setDieselRun(true); }, expected: () => ({ "Diesel.status": "starting" }) },

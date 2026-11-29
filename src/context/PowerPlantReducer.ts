@@ -3,7 +3,7 @@ import { deaeratorLevel, makeColdDeaerator } from "./Deaerator/DeaeratorTick"
 import { calculateBoilerPressure, calculateHeatingEnergy, calculateSteamInventory, waterMassOf } from "../utils/boilerCalculations"
 import { getBoilingPoint } from "../utils/steamTable"
 import { airMassOf, hotwellLevel, vapourPressureAt } from "../utils/condenserCalculation"
-import { isAboveMainSteamValveMinimum, isMwControlled, generatorBreakerCloseRefusal, unitAuxBreakerCloseRefusal, loadSetpointRefusal, maxTurbineValvePosition, runUpPointRefusal, speedModeRefusal } from "../utils/turbineCalculations"
+import { isAboveMainSteamValveMinimum, isMwControlled, autoSyncRefusal, generatorBreakerCloseRefusal, unitAuxBreakerCloseRefusal, loadSetpointRefusal, maxTurbineValvePosition, runUpPointRefusal, speedModeRefusal } from "../utils/turbineCalculations"
 import PowerPlantAction from "./PowerPlantActions"
 import PowerPlantState, { BoilerState, CondenserState, DeaeratorState, TurbineState } from "./PowerPlantState"
 import PowerPlantTick from "./PowerPlantTick"
@@ -116,6 +116,7 @@ export const makeInitialState = (boilerStartVolume: number = CstBoiler.StartWate
     speedReference: 0,
     generatorBreaker: false, // Phase 4: Initially open
     unitAuxBreaker: false, // #189: the grid supply feeds the bus at the start
+    autoSync: false, // #203
     pidIntegralError: 0,
     turbineTripped: false,
     sequentialReversePowerTime: 0,
@@ -367,6 +368,11 @@ const handlers: { [T in ActionType]: Handler<T> } = {
     if (generatorBreakerCloseRefusal(state.Turbine)) return state
     // A new sync puts out the REVERSE POWER tile (#202)
     return withTurbine(state, { generatorBreaker: true, speedMode: "synchronised", runUpPoint: CstTurbine.SyncRPM, speedReference: CstTurbine.SyncRPM, pidIntegralError: 0, reversePowerTripped: false })
+  },
+  // The auto-sync turn switch (#203): on only in Hold at 3000 rpm, off always; the vital bus feeds it, dead it ignores commands
+  SET_AUTO_SYNC: (state, { payload: { on } }) => {
+    if (!isVitalBusLive(state) || state.Turbine.autoSync === on || (on && autoSyncRefusal(state.Turbine))) return state
+    return withTurbine(state, { autoSync: on })
   },
   // Only with the generator breaker closed (loadSetpointRefusal; in house load operation it is open, #189); limited to 0 up to LoadSetpointLimit. The load follows at the load rate.
   SET_LOAD_SETPOINT: (state, { payload: { loadSetpoint } }) =>

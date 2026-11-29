@@ -80,6 +80,9 @@ function PowerPlantProvider({ children }: { children: ReactNode }) {
   const toggleGeneratorBreaker = () => {
     dispatch({ type: "TOGGLE_GENERATOR_BREAKER" })
   }
+  const toggleAutoSync = () => {
+    dispatch({ type: "SET_AUTO_SYNC", payload: { on: !state.Turbine.autoSync } })
+  }
   const toggleGridSupplyBreaker = () => {
     dispatch({ type: state.gridSupplyBreaker ? "OPEN_GRID_SUPPLY_BREAKER" : "CLOSE_GRID_SUPPLY_BREAKER" })
   }
@@ -183,6 +186,7 @@ function PowerPlantProvider({ children }: { children: ReactNode }) {
         selectRunUpPoint,
         setLoadSetpoint,
         toggleGeneratorBreaker,
+        toggleAutoSync,
         toggleGridSupplyBreaker,
         toggleUnitAuxBreaker,
         setDieselRun,

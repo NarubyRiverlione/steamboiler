@@ -99,6 +99,14 @@ _Avoid_: Main breaker, sync breaker
 **Grid supply breaker**:
 The station supply: through it the grid feeds the auxiliary bus. It carries no export. Closing it while the unit aux breaker is closed opens the unit aux breaker on the same tick.
 
+**Slip**:
+The generator speed less the grid speed (3000 rpm), in rpm (1 rpm is 0.0167 Hz on the two-pole generator). The generator breaker closes only at a positive slip of 0 to +4 rpm (0 to +0.067 Hz), by hand or by auto-sync.
+_Avoid_: speed error, detuning
+
+**Auto-sync**:
+The turn switch on the Generation page that closes the generator breaker for the operator: allowed only in Hold at 3000 rpm, it aims the speed at 3003 rpm, closes the breaker once the slip is in the window (at 0 MW) and turns itself off. No phase check yet (the synchroscope of M4).
+_Avoid_: synchroniser, auto close
+
 **Unit aux breaker**:
 Lets the generator feed the auxiliary bus. It closes only inside the ±2 rpm window and auto-opens when the speed leaves it. Closing it while the grid supply breaker is closed opens the grid supply breaker on the same tick (the seamless transfer: the bus is never dead).
 _Avoid_: Incomer, station service breaker

@@ -73,6 +73,7 @@ export type TurbineState = {
   speedReference: number // rpm the PID aims at in Ramp up; follows the speed while the PID is inactive
   generatorBreaker: boolean // Whether the generator breaker is closed: the generator's tie to the grid, the export goes through it (Phase 4, #189)
   unitAuxBreaker: boolean // Whether the unit aux breaker is closed: the generator feeds the auxiliary bus; open in every scenario and a new game (#189, ADR 0053)
+  autoSync: boolean // The auto-sync turn switch: raises the speed reference to SyncRPM + AutoSyncOffset, closes the generator breaker in the slip window, then turns itself off (#203, ADR 0027)
   pidIntegralError: number // Ramp up / Hold PID accumulated rpm error (rpm·s, clamped to ±1)
   turbineTripped: boolean // set by a turbine trip, cleared only by a trip reset
   sequentialReversePowerTime: number // s the reverse power relay has picked up with the turbine tripped (the sequential stage, #202)

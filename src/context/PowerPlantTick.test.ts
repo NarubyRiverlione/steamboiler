@@ -561,3 +561,19 @@ describe("PowerPlantTick deaerator high-high trip (#129, ADR 0045)", () => {
     expect(state.Condenser.condensationPumpValvePosition).toBe(0)
   })
 })
+
+describe("PowerPlantTick auto-sync on a dead Vital bus (#203)", () => {
+  const syncing = (patch: Partial<PowerPlantState>): PowerPlantState => ({
+    ...cold,
+    ...patch,
+    Turbine: { ...cold.Turbine, speedMode: "hold", runUpPoint: CstSimulation.CstTurbine.SyncRPM, autoSync: true },
+  })
+
+  test("a live Vital bus keeps the switch on", () => {
+    expect(PowerPlantTick(syncing({})).Turbine.autoSync).toBe(true)
+  })
+
+  test("a dead Vital bus turns it off", () => {
+    expect(PowerPlantTick(syncing({ vitalFeedBreaker: false, emyBreaker: false })).Turbine.autoSync).toBe(false)
+  })
+})

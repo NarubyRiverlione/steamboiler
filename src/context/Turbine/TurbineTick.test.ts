@@ -21,6 +21,7 @@ describe("TurbineTick", () => {
     speedMode: "free",
     speedReference: 0,
     generatorBreaker: false,
+    autoSync: false,
     pidIntegralError: 0,
     turbineTripped: false,
     sequentialReversePowerTime: 0,
@@ -257,6 +258,54 @@ describe("TurbineTick", () => {
       expect(result.speedMode).toBe("free")
       expect(result.turbineTripped).toBe(true)
       expect(result.generatorBreaker).toBe(true)
+    })
+  })
+
+  // Auto-sync (#203, ADR 0027): the reference goes to 3003, the breaker closes in the slip window, the switch turns itself off
+  describe("auto-sync (#203)", () => {
+    const { SyncRPM, AutoSyncOffset, NoLoadFlowFraction, RatedSteamFlow } = CstSimulation.CstTurbine
+    const syncing: TurbineState = {
+      ...initialState,
+      mainSteamValve: true,
+      turbineValvePosition: 0.3,
+      turbineSteamFlowOut: NoLoadFlowFraction * RatedSteamFlow,
+      rpm: SyncRPM - 1,
+      speedMode: "hold",
+      runUpPoint: SyncRPM,
+      speedReference: SyncRPM,
+      autoSync: true,
+    }
+
+    it("raises the speed reference to 3000 + 3 rpm while it waits for the window", () => {
+      const result: TurbineState = TurbineTick(syncing, 165, 31)
+      expect(result.speedReference).toBe(SyncRPM + AutoSyncOffset)
+      expect(result.autoSync).toBe(true)
+      expect(result.generatorBreaker).toBe(false)
+    })
+
+    it("closes the breaker at 0 MW once the slip is in the window, enters Synchronised and turns itself off", () => {
+      const result: TurbineState = TurbineTick({ ...syncing, rpm: SyncRPM + 1 }, 165, 31)
+      expect(result.generatorBreaker).toBe(true)
+      expect(result.autoSync).toBe(false)
+      expect(result.speedMode).toBe("synchronised")
+      expect(result.loadSetpoint).toBe(0)
+      expect(result.loadReference).toBe(0)
+      expect(result.speedReference).toBe(SyncRPM)
+    })
+
+    it("does not close below sync speed (negative slip)", () => {
+      expect(TurbineTick({ ...syncing, rpm: SyncRPM - 0.5 }, 165, 31).generatorBreaker).toBe(false)
+    })
+
+    it("turns itself off when the turbine leaves Hold (a trip)", () => {
+      const result: TurbineState = TurbineTick({ ...syncing, rpm: SyncRPM + 1 }, 165, CstSimulation.CstCondenser.VacuumLimit + 100)
+      expect(result.speedMode).toBe("free")
+      expect(result.autoSync).toBe(false)
+      expect(result.generatorBreaker).toBe(false)
+    })
+
+    it("a hand-closed breaker turns it off", () => {
+      expect(TurbineTick({ ...syncing, generatorBreaker: true, speedMode: "synchronised" }, 165, 31).autoSync).toBe(false)
     })
   })
 
