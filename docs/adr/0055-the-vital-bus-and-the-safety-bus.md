@@ -31,4 +31,4 @@ Two buses sit below the **Auxiliary bus**, as a chain: **Grid → Aux → [Aux�
 ## Consequences
 
 - `PowerPlantState` gains `vitalFeedBreaker`, `safetyFeedBreaker`, `upsCharge` and `simulationEnded` (#196 replaced `upsBreaker`); the CSV and the HTML report show the UPS charge.
-- With the Safety bus fed through the Vital bus, a dead Safety bus with a live Auxiliary bus is possible again (the Aux→Vital breaker open by hand and a flat battery), so the local mechanical trips of ADR 0053 (#193) and the controller controls on a dead Vital bus (#188) get a case again; both stay in triage.
+- With the Safety bus fed through the Vital bus, a dead Safety bus with a live Auxiliary bus is possible again (the Aux→Vital breaker open by hand and a flat battery), so the local mechanical trips of ADR 0053 (#193) and the controller controls on a dead Vital bus (#188) get a case again; both stay in triage. The reverse power relay needs control power too: with the Safety bus dead it cannot open the generator breaker and a tripped turbine keeps motoring (#202, ADR 0027; the `safety-bus-dead-trip` edge).

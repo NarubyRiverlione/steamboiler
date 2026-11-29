@@ -132,7 +132,7 @@ function speedControlTick(
 type SpeedControl = Pick<TurbineState, "turbineValvePosition" | "pidIntegralError" | "speedMode" | "speedReference">
 
 // Turbine trip: valve fully closed, back to Free and the integral cleared, so nothing reopens it on its own
-const turbineTrip: Pick<TurbineState, keyof SpeedControl | "turbineTripped"> = {
+export const turbineTrip: Pick<TurbineState, keyof SpeedControl | "turbineTripped"> = {
   turbineValvePosition: 0,
   speedMode: "free",
   pidIntegralError: 0,

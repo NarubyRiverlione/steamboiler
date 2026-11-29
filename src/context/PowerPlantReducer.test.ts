@@ -504,6 +504,13 @@ describe("powerPlantReducer", () => {
         expect(toggle(closed).generatorBreaker).toBe(false)
       })
 
+      // The tile stays lit after a reverse power opening until a new sync (#202)
+      test("a new close puts out the REVERSE POWER tile", () => {
+        const afterRelay: PowerPlantState = { ...base, Turbine: { ...base.Turbine, rpm: CstTurbine.SyncRPM, reversePowerTripped: true } }
+        expect(toggle(afterRelay).reversePowerTripped).toBe(false)
+        expect(toggle(atRpm(0)).reversePowerTripped).toBe(false)
+      })
+
       describe("Synchronised mode (#135)", () => {
         const speedModes: SpeedMode[] = ["free", "rampUp", "hold"]
         const synced = (speedMode: SpeedMode): PowerPlantState => ({

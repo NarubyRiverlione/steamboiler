@@ -9,7 +9,7 @@ import { hotwellLevel } from "../utils/condenserCalculation"
 import { isSealWaterWarning } from "../utils/sealWaterCalculation"
 import type { PartId } from "./plantParts"
 
-export type AlarmId = "heatingRateOverLimit" | "burnerTripped" | "condensationPumpTripped" | "airPumpSealWaterHigh" | "airPumpTripped" | "turbineTripped" | "boilerLevelHigh" | "boilerLevelHighTripped" | "hotwellLevelLow" | "hotwellLevelHigh" | "hotwellLevelHighHigh" | "boilerLevelLow" | "deaeratorLevelLow" | "deaeratorLevelHigh" | "feedPumpTripped" | "deaeratorHighHighTripped" | "steamTemperatureHigh" | "lubeOilPressureLow" | "glandSteamShutOff" | "upsOnBattery"
+export type AlarmId = "heatingRateOverLimit" | "burnerTripped" | "condensationPumpTripped" | "airPumpSealWaterHigh" | "airPumpTripped" | "turbineTripped" | "boilerLevelHigh" | "boilerLevelHighTripped" | "hotwellLevelLow" | "hotwellLevelHigh" | "hotwellLevelHighHigh" | "boilerLevelLow" | "deaeratorLevelLow" | "deaeratorLevelHigh" | "feedPumpTripped" | "deaeratorHighHighTripped" | "steamTemperatureHigh" | "lubeOilPressureLow" | "glandSteamShutOff" | "upsOnBattery" | "reversePower"
 
 // error = red tile backlight, warning = yellow; every alarm must declare one
 export type AlarmSeverity = "error" | "warning"
@@ -35,6 +35,8 @@ export const ALARMS: readonly Alarm[] = [
   { id: "airPumpSealWaterHigh", label: "Air pump seal water hot", severity: "warning", part: "condenser", active: (s: PowerPlantState) => isSealWaterWarning(s.Condenser.sealWaterTemperature) },
   { id: "airPumpTripped", label: "Air pump trip", severity: "error", part: "condenser", active: (s: PowerPlantState) => s.Condenser.airPumpTripped },
   { id: "turbineTripped", label: "Turbine trip", severity: "error", part: "turbine", active: (s: PowerPlantState) => s.Turbine.turbineTripped },
+  // Either reverse power stage opened the generator breaker; out on the next close (#202)
+  { id: "reversePower", label: "Reverse power", severity: "error", part: "generation", active: (s: PowerPlantState) => s.Turbine.reversePowerTripped },
   { id: "hotwellLevelLow", label: "Hotwell level low", severity: "warning", part: "condenser", active: (s: PowerPlantState) => hotwellLevel(s.Condenser.hotwellWaterVolume) < HotwellLow },
   { id: "hotwellLevelHigh", label: "Hotwell level high", severity: "warning", part: "condenser", active: (s: PowerPlantState) => hotwellLevel(s.Condenser.hotwellWaterVolume) >= HotwellHigh },
   { id: "hotwellLevelHighHigh", label: "Hotwell level high-high", severity: "error", part: "condenser", active: (s: PowerPlantState) => hotwellLevel(s.Condenser.hotwellWaterVolume) >= HotwellHighHigh },
