@@ -2,9 +2,9 @@ import { CstDeaerator, CstSimulation } from "../src/context/const"
 import { netOutputOf } from "../src/context/AuxiliaryLoad"
 import PowerPlantState from "../src/context/PowerPlantState"
 import { saturationTemperature } from "../src/utils/condenserCalculation"
-import { generatorFrequency } from "../src/utils/turbineCalculations"
 import { loopWater } from "./invariants"
-import { Lift, Sample, Scenario } from "./scenario"
+import { generatorFrequency } from "../src/utils/turbineCalculations"
+import { Lift, Nadir, Sample, Scenario } from "./scenario"
 
 type Series = { label: string; value: (state: PowerPlantState) => number }
 // Colour code: temperature red, pressure green, volume blue, flows one hue each, valve position white, anything else amber.
@@ -169,10 +169,21 @@ export const panels: Panel[] = [
   {
     group: "Turbine",
     row: 2,
-    title: "Frequency",
+    title: "Generator and grid frequency",
     kind: "other",
     unit: "Hz",
-    series: one("Frequency", (s) => generatorFrequency(s.Turbine.rpm)),
+    series: [
+      { label: "Generator", value: (s) => generatorFrequency(s.Turbine.rpm) },
+      { label: "Grid", value: (s) => s.Grid.frequency },
+    ],
+  },
+  {
+    group: "Turbine",
+    row: 2,
+    title: "RoCoF (500 ms window)",
+    kind: "other",
+    unit: "Hz/s",
+    series: one("RoCoF", (s) => s.Grid.rocof),
   },
   {
     group: "Turbine",
@@ -793,7 +804,17 @@ const burnerTripLine = (samples: Sample[]): string => {
     : `<p class="meta">Burner trip at ${clock(tripped.time)}: gas shut off, water below the burner low-low level</p>`
 }
 
-export function toReportHtml(scenario: Scenario, samples: Sample[], lifts: Lift[] = []): string {
+// Without a tick-by-tick nadir (a run of samples only) the lowest sample stands in
+const lowestSample = (samples: Sample[]): Nadir | undefined =>
+  samples.reduce<Nadir | undefined>(
+    (low, { time, state }) => (low === undefined || state.Grid.frequency < low.frequency ? { time, frequency: state.Grid.frequency } : low),
+    undefined,
+  )
+
+const nadirLine = (nadir: Nadir | undefined): string =>
+  nadir === undefined ? "" : `<p class="meta">Frequency nadir ${nadir.frequency.toFixed(3)} Hz at ${clock(nadir.time)}</p>`
+
+export function toReportHtml(scenario: Scenario, samples: Sample[], lifts: Lift[] = [], nadir: Nadir | undefined = lowestSample(samples)): string {
   const times = samples.map((s) => s.time)
   const values = panels.map((p) => p.series.map((s) => samples.map((sample) => s.value(sample.state))))
   const actionTimes = [...new Set(scenario.actions.map((a) => a.at))]
@@ -855,6 +876,7 @@ export function toReportHtml(scenario: Scenario, samples: Sample[], lifts: Lift[
 <details><summary>Operator actions (${String(scenario.actions.length)})</summary><ul>${actionList}</ul></details>
 <details><summary>Relief valve lifts (${String(lifts.length)})</summary><ul>${lifts.map(liftLine).join("")}</ul></details>
 ${burnerTripLine(samples)}
+${nadirLine(nadir)}
 ${groups}
 <script type="application/json" id="data">${jsonForScript(data)}</script>
 <script>${CLIENT_SCRIPT}</script>

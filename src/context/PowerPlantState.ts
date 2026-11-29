@@ -135,6 +135,14 @@ export type EmergencyDieselState = DieselState & {
   warmupElapsed: number // s since running, 0 while not running; Ready to close once it reaches CstEmergencyDiesel.WarmUpTime (#198)
 }
 
+// The town grid (#208, ADR 0046 M3): one frequency, no angle, no tie line
+export type GridState = {
+  frequency: number // Hz, the grid frequency; the shaft runs at 60 × this while synchronised (two poles)
+  rocof: number // Hz/s, rate of change of frequency over the last CstGrid.RocofWindow
+  recentFrequencies: number[] // Hz, the frequency at the end of each of the last RocofWindow / DeltaTime ticks, oldest first
+  restOfGrid: number // MW the rest of the grid supplies (a placeholder that balances exactly until #209)
+}
+
 type PowerPlantState = {
   Boiler: BoilerState
   Deaerator: DeaeratorState
@@ -153,5 +161,6 @@ type PowerPlantState = {
   upsCharge: number // percent 0-100; drains while the battery feeds (Vital→Safety open), recharges only with it closed on a live Vital bus
   simulationEnded: boolean // latched when the UPS charge reaches 0% with the Vital bus dead: the tick no longer advances the plant (#143, #196)
   auxiliaryLoad: number // MW, what the pumps and turbine auxiliaries draw (#140); net output = electric output - this
+  Grid: GridState // the town grid (#208): ticked last in PowerPlantTick, read by the turbine on the next tick
 }
 export default PowerPlantState

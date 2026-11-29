@@ -18,6 +18,9 @@ function flatten(state: PowerPlantState): Record<string, number> {
   row.upsCharge = state.upsCharge
   row.auxiliaryLoad = state.auxiliaryLoad
   row.netOutput = netOutputOf(state)
+  row.grid_frequency = state.Grid.frequency
+  row.grid_rocof = state.Grid.rocof
+  row.grid_restOfGrid = state.Grid.restOfGrid
   return row
 }
 

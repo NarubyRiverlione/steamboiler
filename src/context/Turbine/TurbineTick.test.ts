@@ -78,6 +78,17 @@ describe("TurbineTick", () => {
         expect(TurbineTick({ ...synced, rpm: SyncRPM - 1.5 }, 165, 31).rpm).toBe(SyncRPM)
       })
 
+      it("runs at 60 x the grid frequency while synchronised (#208): two poles, the grid sets the speed", () => {
+        expect(TurbineTick(synced, 165, 31, 0, ratedTemp, true, 0, 49.8).rpm).toBeCloseTo(2988, 9)
+        expect(TurbineTick(synced, 165, 31, 0, ratedTemp, true, 0, 50.1).rpm).toBeCloseTo(3006, 9)
+        expect(TurbineTick(synced, 165, 31, 0, ratedTemp, true, 0, 50).rpm).toBe(SyncRPM)
+      })
+
+      it("leaves the free shaft alone whatever the grid frequency (#208)", () => {
+        const opened: TurbineState = { ...synced, generatorBreaker: false, turbineSteamFlowOut: 0 }
+        expect(TurbineTick(opened, 165, 31, 0, ratedTemp, true, 0, 49)).toEqual(TurbineTick(opened, 165, 31, 0, ratedTemp, true, 0))
+      })
+
       it("makes the output from the steam: shaft power less the loss at 3000 rpm, x efficiency", () => {
         const result: TurbineState = TurbineTick({ ...synced, turbineSteamFlowOut: 100 }, 165, 31, 0, ratedTemp)
         expect(result.electricOutput).toBeCloseTo(syncOutputMW(100, drop(165, 31)), 9)

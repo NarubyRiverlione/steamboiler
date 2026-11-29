@@ -8,6 +8,7 @@ import { rotorTurns, TurningGearTick } from "./Turbine/TurningGear"
 import { GlandSteamTick, glandSteamMass } from "./Turbine/GlandSteam"
 import { CondenserTick } from "./Condenser/CondenserTick"
 import { ReversePowerTick } from "./Turbine/ReversePower"
+import { gridBalanceOf, GridTick } from "./Grid"
 import TurbineTick, { MainSteamValveLowPressureClosure, TurbineTripOnLowOil, TurbineTripWhenOpen } from "./Turbine/TurbineTick"
 import BoilerTick, { BoilerBurnerTrip, BoilerLevelHighTrip, BoilerRemoveSteam, BoilerVent, isAtBoilerHighHigh } from "./Boiler/BoilerTick"
 
@@ -58,6 +59,7 @@ export default function PowerPlantTick(entry: PowerPlantState): PowerPlantState 
     state.Boiler.steamTemperature,
     isAtOilPermissive(oilNewState) && rotorTurns(bypassResult.turbineState),
     auxiliaryLoadOf(state),
+    state.Grid.frequency, // the grid frequency of the last tick (#208): one tick of delay
   )
   // Turning gear (ADR 0051): holds the stopped rotor at gear speed, throws itself out above standstill speed, drops out on low oil
   // Gland seal steam (ADR 0047): shut off when the rotor stops turning
@@ -232,5 +234,7 @@ export default function PowerPlantTick(entry: PowerPlantState): PowerPlantState 
   // Auxiliary load (#140): metering only, read from the new state so a trip this tick already stops the pump
   // UPS (#143, #196): the charge follows the breakers of the tick's start; flat with the Vital bus dead ends the simulation
   const upsCharge: number = upsChargeAfter(supplied)
-  return { ...next, upsCharge, simulationEnded: !isVitalBusLive(supplied) && upsCharge <= 0, auxiliaryLoad: auxiliaryLoadOf(next) }
+  const metered: PowerPlantState = { ...next, upsCharge, simulationEnded: !isVitalBusLive(supplied) && upsCharge <= 0, auxiliaryLoad: auxiliaryLoadOf(next) }
+  // Town grid (#208): last, after the reverse power relay, so a generator breaker opened this tick no longer feeds the grid
+  return { ...metered, Grid: GridTick(state.Grid, gridBalanceOf(metered)) }
 }

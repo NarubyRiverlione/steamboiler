@@ -1,4 +1,4 @@
-import { CstSimulation } from "../const"
+import { CstGrid, CstSimulation } from "../const"
 import {
   calculateRPM,
   calculateValveAdjustment,
@@ -13,6 +13,7 @@ import {
   maxTurbineValvePosition,
   mwControllerValveStep,
   syncOutputMW,
+  syncSpeedAt,
 } from "../../utils/turbineCalculations"
 import { shaftDropWithExtraction } from "../../utils/extractionHeater"
 import { OilState, SpeedMode, TurbineState } from "../PowerPlantState"
@@ -25,7 +26,7 @@ const SecondsPerMinute = 60
 
 /**
  * turbineTick - Updates the turbine state for each simulation tick.
- * With the generator breaker closed the grid holds the speed at sync speed, the output comes from the steam and the MW
+ * With the generator breaker closed the grid frequency sets the speed (60 × f, #208), the output comes from the steam and the MW
  * controller moves the valve (#201, ADR 0027); with it open the shaft is free and the speed controls move the valve.
  *
  * @param turbineState - The current turbine state.
@@ -35,6 +36,7 @@ const SecondsPerMinute = 60
  * @param steamTemperature - The steam temperature (°C) after the superheater (ADR 0044); saturated steam when left out.
  * @param rollPermissive - False below the lube oil permissive pressure (ADR 0050) or on a stopped rotor off the turning gear (ADR 0051): the Ramp up / Hold PID may not open the valve.
  * @param auxiliaryLoad - The plant's auxiliary load (MW), defaults to 0: with the unit auxiliary breaker closed (`unitAuxBreaker`, house load operation, #182) the generator carries it at once and the load setpoint is ignored; otherwise it is not carried by the shaft.
+ * @param gridFrequency - The grid frequency (Hz) of the last tick (#208): while synchronised the shaft runs at 60 × it; defaults to 50 Hz.
  * @returns The updated turbine state.
  */
 function TurbineTick(
@@ -45,8 +47,9 @@ function TurbineTick(
   steamTemperature = 0,
   rollPermissive = true,
   auxiliaryLoad = 0,
+  gridFrequency: number = CstGrid.NominalFrequency,
 ): TurbineState {
-  const shaft: ShaftTick = shaftTick(turbineState, boilerPressure, condenserPressure, extractionFlow, steamTemperature, auxiliaryLoad)
+  const shaft: ShaftTick = shaftTick(turbineState, boilerPressure, condenserPressure, extractionFlow, steamTemperature, auxiliaryLoad, gridFrequency)
   const { newRPM, connected } = shaft
 
   // Above the vacuum limit (ADR 0003) or at the overspeed limit (ADR 0040) an open valve trips
@@ -97,6 +100,7 @@ function shaftTick(
   extractionFlow: number,
   steamTemperature: number,
   auxiliaryLoad: number,
+  gridFrequency: number,
 ): ShaftTick {
   const enthalpyDrop: number = shaftDropWithExtraction(
     boilerPressure,
@@ -105,19 +109,21 @@ function shaftTick(
     extractionFlow,
     steamTemperature,
   )
-  return turbineState.generatorBreaker ? gridTick(turbineState, enthalpyDrop) : freeShaftTick(turbineState, enthalpyDrop, auxiliaryLoad)
+  return turbineState.generatorBreaker ? gridTick(turbineState, enthalpyDrop, gridFrequency) : freeShaftTick(turbineState, enthalpyDrop, auxiliaryLoad)
 }
 
-// Stiff grid (#201): the shaft runs at exactly sync speed, the swing equation is not solved; the output is the steam's shaft
-// power less the loss, negative when motoring. The breaker has no speed auto-open; the load reference ramps toward the setpoint.
-function gridTick(turbineState: TurbineState, enthalpyDrop: number): ShaftTick {
+// On the grid (#201, #208): the grid frequency sets the shaft speed, 60 × f; the plant's own swing is not solved, its inertia is
+// part of the system's (GridTick). The output is the steam's shaft power less the loss, negative when motoring. The breaker has
+// no speed auto-open; the load reference ramps toward the setpoint.
+function gridTick(turbineState: TurbineState, enthalpyDrop: number, gridFrequency: number): ShaftTick {
+  const rpm: number = syncSpeedAt(gridFrequency)
   const ticked: TurbineState = {
     ...turbineState,
-    rpm: CstTurbine.SyncRPM,
+    rpm,
     electricOutput: syncOutputMW(turbineState.turbineSteamFlowOut, enthalpyDrop),
     loadReference: loadAfter(turbineState.loadReference, turbineState.loadSetpoint),
   }
-  return { ticked, newRPM: CstTurbine.SyncRPM, connected: true }
+  return { ticked, newRPM: rpm, connected: true }
 }
 
 // The free shaft: in house load operation (unit aux breaker closed, #182, #189) the auxiliary load is a resisting torque,
