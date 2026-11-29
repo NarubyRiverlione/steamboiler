@@ -27,11 +27,11 @@ if (!Object.hasOwn(scenarios, name)) {
 const scenario = scenarios[name]
 
 const start = performance.now()
-const { samples, lifts } = runScenarioWithLifts(scenario)
+const { samples, lifts, nadir } = runScenarioWithLifts(scenario)
 const { csv, html } = reportPaths(scenario.name, new Date())
 mkdirSync(REPORTS_DIR, { recursive: true })
 writeFileSync(csv, toCsv(samples))
-writeFileSync(html, toReportHtml(scenario, samples, lifts))
+writeFileSync(html, toReportHtml(scenario, samples, lifts, nadir))
 const ms = Math.round(performance.now() - start)
 console.log(
   `${scenario.name}: ${String(samples.length)} samples, ${String(lifts.length)} relief valve lifts -> ${csv}, ${html} (${String(ms)} ms wall)`,

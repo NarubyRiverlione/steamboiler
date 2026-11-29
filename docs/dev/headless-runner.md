@@ -29,12 +29,12 @@ unlock. Dashed lines mark operator actions and shaded bands mark relief valve
 lifts, which are also listed with open and close time and vented mass. A panel with a `limit` draws it as a red
 dashed line and keeps it on the axis: the Boiler **Heating rate** chart (K/h) shows the 100 K/h
 heating-rate limit. Lifts are recorded per tick
-(`runScenarioWithLifts`, `trackLifts`), so a lift shorter than the sample interval still shows. On a headless machine,
+(`runScenarioWithLifts`, `trackLifts`), so a lift shorter than the sample interval still shows. The grid frequency nadir (#208) is tracked per tick the same way (`trackNadir`) and stated under the header with its time. On a headless machine,
 `pnpm sim:serve` serves it on `0.0.0.0:4174` (`PORT` to override) and prints the LAN URLs; the
 file is re-read per request, so re-run `pnpm sim` and refresh. `pnpm sim:view` does both.
 
 Panels are grouped Boiler, Turbine, Condenser, Hotwell, Deaerator and Loop (the list is the `panels` array in
-`sim/report.ts`). The **Turbine** speed row reads RPM, Frequency (derived from rpm), Electric output with the load reference beside it (#201; the output below zero while motoring). The **Turbine** steam flow panel uses semantic colours (bypass red, turbine
+`sim/report.ts`). The **Turbine** speed row reads RPM, Frequency (the generator's, derived from rpm, and the grid's, #208), RoCoF over 500 ms (#208), Electric output with the load reference beside it (#201; the output below zero while motoring). The **Turbine** steam flow panel uses semantic colours (bypass red, turbine
 green, total blue); every other flow chart is one hue per chart. The **Loop** group's water
 inventory shows a total that should stay flat
 (boundary flows undone). The water

@@ -13,6 +13,8 @@ export const isInSyncWindow = (rpm: number): boolean => rpm >= CstTurbine.SyncRP
 
 // Generator frequency in Hz, set by shaft speed alone: f = rpm x poles / 120
 export const generatorFrequency = (rpm: number): number => (rpm * CstTurbine.GeneratorPoles) / 120
+// The shaft speed that makes the given grid frequency: 60 × f on two poles (#208)
+export const syncSpeedAt = (frequency: number): number => (frequency * 120) / CstTurbine.GeneratorPoles
 
 // Hold engages, and Ramp up hands over to it, only within the engage window of the selected run-up point
 export const isWithinHoldWindow = (rpm: number, runUpPoint: number): boolean =>

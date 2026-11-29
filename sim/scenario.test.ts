@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { finalState, firstTimeWhere, runScenario, Scenario, trackLifts } from "./scenario"
+import { finalState, firstTimeWhere, runScenario, runScenarioWithLifts, Scenario, trackLifts, trackNadir } from "./scenario"
 import { scenarios } from "./scenarios"
 import { loadSnapshot } from "./snapshot"
 import { initialPowerPlantState, makeInitialState, makeUiStartState, powerPlantReducer } from "../src/context/PowerPlantReducer"
@@ -182,6 +182,25 @@ describe("trackLifts", () => {
   test("a lift still open at the end has no close time", () => {
     const opened = trackLifts([], valve(false, 0), valve(true, 50), 10)
     expect(trackLifts(opened, valve(true, 50), valve(true, 100), 10.1)).toEqual([{ open: 10, vented: 100 }])
+  })
+})
+
+describe("trackNadir (#208)", () => {
+  const plant = makeInitialState()
+  const at = (frequency: number) => ({ ...plant, Grid: { ...plant.Grid, frequency } })
+
+  test("the first tick sets it", () => {
+    expect(trackNadir(undefined, at(50), 0)).toEqual({ time: 0, frequency: 50 })
+  })
+
+  test("keeps the lowest frequency and the time it came", () => {
+    const low = trackNadir(trackNadir(undefined, at(50), 0), at(49.9), 0.1)
+    expect(trackNadir(low, at(49.95), 0.2)).toEqual({ time: 0.1, frequency: 49.9 })
+  })
+
+  test("a run reports it; the placeholder rest of the grid holds 50.00 Hz", () => {
+    const { nadir } = runScenarioWithLifts({ name: "rest", description: "", duration: 5, sampleEvery: 1, actions: [] })
+    expect(nadir).toEqual({ time: 0, frequency: 50 })
   })
 })
 

@@ -19,6 +19,12 @@ export type Scenario = {
 
 export type Sample = { time: number; state: PowerPlantState }
 
+// The lowest grid frequency of a run and when it came (#208), tracked per tick
+export type Nadir = { time: number; frequency: number }
+
+export const trackNadir = (nadir: Nadir | undefined, after: PowerPlantState, time: number): Nadir =>
+  nadir === undefined || after.Grid.frequency < nadir.frequency ? { time, frequency: after.Grid.frequency } : nadir
+
 // One lift of the relief valve: open and close in sim-seconds (close undefined while still open at the end), kg vented
 export type Lift = { open: number; close?: number; vented: number }
 
@@ -110,20 +116,22 @@ export function runScenario(scenario: Scenario): Sample[] {
   return runScenarioWithLifts(scenario).samples
 }
 
-// One run: the samples, every relief valve lift (recorded per tick) and the state after the last tick
-export type Run = { samples: Sample[]; lifts: Lift[]; final: PowerPlantState }
+// One run: the samples, every relief valve lift and the frequency nadir (both recorded per tick) and the state after the last tick
+export type Run = { samples: Sample[]; lifts: Lift[]; nadir?: Nadir; final: PowerPlantState }
 
 export function runScenarioWithLifts(scenario: Scenario): Run {
   const samples: Sample[] = []
   let lifts: Lift[] = []
+  let nadir: Nadir | undefined
   const final: PowerPlantState = simulate(
     scenario,
     (sample) => samples.push(sample),
     (before, after, time) => {
       lifts = trackLifts(lifts, before, after, time)
+      nadir = trackNadir(nadir, after, time)
     },
   )
-  return { samples, lifts, final }
+  return { samples, lifts, nadir, final }
 }
 
 // The plant state at the end of the run: what a snapshot of this scenario holds.

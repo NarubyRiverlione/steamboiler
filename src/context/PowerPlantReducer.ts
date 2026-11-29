@@ -19,6 +19,7 @@ import { isSafetyBusLive, isVitalBusLive, settleEmergencyChain } from "./SafetyB
 import { turningGearRefusal } from "./Turbine/TurningGear"
 import { isOpeningRefused } from "./Turbine/ValveOpening"
 import { glandSteamRefusal } from "./Turbine/GlandSteam"
+import { initialGrid } from "./Grid"
 
 const { CstBoiler, CstCondenser, CstTurbine } = CstSimulation
 
@@ -138,6 +139,7 @@ export const makeInitialState = (boilerStartVolume: number = CstBoiler.StartWate
   upsCharge: 100,
   simulationEnded: false,
   auxiliaryLoad: 0, // MW: no pump runs
+  Grid: initialGrid, // 50.00 Hz (#208)
 })
 
 // What the app starts from: the cold plant with the drum filled to 40% (ADR 0018)

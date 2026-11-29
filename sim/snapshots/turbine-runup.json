@@ -135,5 +135,17 @@
   "safetyFeedBreaker": true,
   "upsCharge": 100,
   "simulationEnded": false,
-  "auxiliaryLoad": 0.7423476172410206
+  "auxiliaryLoad": 0.7423476172410206,
+  "Grid": {
+    "frequency": 50,
+    "rocof": 0,
+    "recentFrequencies": [
+      50,
+      50,
+      50,
+      50,
+      50
+    ],
+    "restOfGrid": 1000.742347617241
+  }
 }

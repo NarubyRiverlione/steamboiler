@@ -107,6 +107,18 @@ _Avoid_: speed error, detuning
 The turn switch on the Generation page that closes the generator breaker for the operator: allowed only in Hold at 3000 rpm, it aims the speed at 3003 rpm, closes the breaker once the slip is in the window (at 0 MW) and turns itself off. No phase check yet (the synchroscope of M4).
 _Avoid_: synchroniser, auto close
 
+**Town grid**:
+The grid the plant feeds: a town with a demand of its own (1000 MW) and the rest of the grid as one aggregate supplier, about 1200 MW in all, so the plant is about 13 % of it and moves its frequency. One frequency, no angle, no tie line.
+_Avoid_: Infinite bus, network, the grid (alone, when the town grid is meant)
+
+**Grid frequency**:
+The one frequency of the town grid, in Hz: it rises while supply exceeds the load and falls while the load exceeds it, slowed by the system's inertia (H = 4 s). While the generator breaker is closed it sets the shaft speed (60 × the frequency, two poles). 50.00 Hz until the rest of the grid responds (#209).
+_Avoid_: Generator frequency (that follows the shaft, and equals it only on the grid), line frequency
+
+**RoCoF**:
+Rate of change of frequency: the grid frequency change over the last 500 ms, in Hz/s. A 60 MW shortfall on the town grid starts at about −0.31 Hz/s.
+_Avoid_: Frequency slope, df/dt (in text)
+
 **Unit aux breaker**:
 Lets the generator feed the auxiliary bus. It closes only inside the ±2 rpm window and auto-opens when the speed leaves it. Closing it while the grid supply breaker is closed opens the grid supply breaker on the same tick (the seamless transfer: the bus is never dead).
 _Avoid_: Incomer, station service breaker

@@ -150,6 +150,16 @@ export const CstEmergencyDiesel = {
   WarmUpTime: 60, // s from running to Ready to close (UNVERIFIED, playability: far under the UPS runtime)
 }
 
+// Town grid (#208, ADR 0046 M3, design-basis.md): one frequency for the whole system, the swing equation solved with explicit Euler
+export const CstGrid = {
+  NominalFrequency: 50, // Hz
+  SystemSize: 1200, // MW: the town plus the rest of the grid; the plant (about 150 MW) is about 13 % of it (sizing, design-basis.md)
+  InertiaConstant: 4, // s, H of the whole system on SystemSize, one constant
+  TownDemand: 1000, // MW, constant (the 24 h curve is M6; scripted steps come with #209)
+  LoadDamping: 1, // %/%: the load falls 1 % per 1 % of frequency below nominal; the town and the plant's grid-fed auxiliary load
+  RocofWindow: 0.5, // s: RoCoF is the frequency change over this window
+}
+
 // UPS (#143, ADR 0055, docs/research/2026-11-ups-runtime.md): the charge is 0-100 %, simulated seconds; a deliberate reduction from real station batteries (hours)
 export const CstUps = {
   NominalRuntime: 1800, // s the UPS carries the safety bus with the Auxiliary bus dead: 30 minutes (real: 8-10 h, reduced for playability)
