@@ -15,7 +15,7 @@ drafted (only open tickets) or not drafted (no tickets). The next milestone of a
 | ---- | --------- | ------ | ------------ | ------------ |
 | M1 | [On the grid with auto-sync](https://github.com/NarubyRiverlione/steamboiler/milestone/1) | ✔ done | 4/4 |  |
 | M2 | [The plant's own power](https://github.com/NarubyRiverlione/steamboiler/milestone/2) | ✔ done | 5/5 |  |
-| M3 | [The town grid](https://github.com/NarubyRiverlione/steamboiler/milestone/3) | ○ drafted ← next | 0/8 | [#185](https://github.com/NarubyRiverlione/steamboiler/issues/185) [#208](https://github.com/NarubyRiverlione/steamboiler/issues/208) [#209](https://github.com/NarubyRiverlione/steamboiler/issues/209) [#210](https://github.com/NarubyRiverlione/steamboiler/issues/210) [#211](https://github.com/NarubyRiverlione/steamboiler/issues/211) [#212](https://github.com/NarubyRiverlione/steamboiler/issues/212) [#213](https://github.com/NarubyRiverlione/steamboiler/issues/213) [#214](https://github.com/NarubyRiverlione/steamboiler/issues/214) |
+| M3 | [The town grid](https://github.com/NarubyRiverlione/steamboiler/milestone/3) | ◐ in progress ← next | 1/8 | [#185](https://github.com/NarubyRiverlione/steamboiler/issues/185) [#209](https://github.com/NarubyRiverlione/steamboiler/issues/209) [#210](https://github.com/NarubyRiverlione/steamboiler/issues/210) [#211](https://github.com/NarubyRiverlione/steamboiler/issues/211) [#212](https://github.com/NarubyRiverlione/steamboiler/issues/212) [#213](https://github.com/NarubyRiverlione/steamboiler/issues/213) [#214](https://github.com/NarubyRiverlione/steamboiler/issues/214) |
 | M4 | [Manual sync](https://github.com/NarubyRiverlione/steamboiler/milestone/4) | · not drafted | 0/0 |  |
 | M5 | [Operating for the town](https://github.com/NarubyRiverlione/steamboiler/milestone/5) | · not drafted | 0/0 |  |
 | M6 | [Day-night cycle](https://github.com/NarubyRiverlione/steamboiler/milestone/6) | · not drafted | 0/0 |  |
@@ -52,21 +52,20 @@ Next: the first ready ticket with nothing under Waiting on, in the theme you pic
 
 ## Electrical: auxiliary load, grid supply, vital bus, UPS
 
-Next: [#208](https://github.com/NarubyRiverlione/steamboiler/issues/208) Grid frequency model: one frequency, inertia, town demand, damping
+Next: [#209](https://github.com/NarubyRiverlione/steamboiler/issues/209) Rest of the grid: droop response and a finite headroom
 
 | # | Ticket | Status | Waiting on | Unblocks |
 | - | ------ | ------ | ---------- | -------- |
-| 1 | [#186](https://github.com/NarubyRiverlione/steamboiler/issues/186) Diesel generator fuel: a day tank and run time | needs-triage |  |  |
-| 2 | [#193](https://github.com/NarubyRiverlione/steamboiler/issues/193) Local mechanical trips: their case is back since #196 (Safety bus dead with the Auxiliary bus live) | needs-triage |  |  |
-| 3 | [#194](https://github.com/NarubyRiverlione/steamboiler/issues/194) Unit aux breaker: local mechanical trip | needs-triage |  |  |
-| 4 | [#208](https://github.com/NarubyRiverlione/steamboiler/issues/208) Grid frequency model: one frequency, inertia, town demand, damping | ready-for-agent |  | [#185](https://github.com/NarubyRiverlione/steamboiler/issues/185) [#209](https://github.com/NarubyRiverlione/steamboiler/issues/209) [#210](https://github.com/NarubyRiverlione/steamboiler/issues/210) [#211](https://github.com/NarubyRiverlione/steamboiler/issues/211) [#212](https://github.com/NarubyRiverlione/steamboiler/issues/212) [#213](https://github.com/NarubyRiverlione/steamboiler/issues/213) [#214](https://github.com/NarubyRiverlione/steamboiler/issues/214) |
-| 5 | [#185](https://github.com/NarubyRiverlione/steamboiler/issues/185) Diesel generator shaft model: inertia, governor, overload as a speed fall | needs-triage | [#208](https://github.com/NarubyRiverlione/steamboiler/issues/208) |  |
-| 6 | [#209](https://github.com/NarubyRiverlione/steamboiler/issues/209) Rest of the grid: droop response and a finite headroom | ready-for-agent | [#208](https://github.com/NarubyRiverlione/steamboiler/issues/208) | [#210](https://github.com/NarubyRiverlione/steamboiler/issues/210) [#212](https://github.com/NarubyRiverlione/steamboiler/issues/212) |
-| 7 | [#210](https://github.com/NarubyRiverlione/steamboiler/issues/210) Plant droop with a frequency bias on the MW controller | needs-triage | [#208](https://github.com/NarubyRiverlione/steamboiler/issues/208) [#209](https://github.com/NarubyRiverlione/steamboiler/issues/209) |  |
-| 8 | [#211](https://github.com/NarubyRiverlione/steamboiler/issues/211) ANSI 81 on the generator breaker: off-frequency trips | needs-triage | [#208](https://github.com/NarubyRiverlione/steamboiler/issues/208) |  |
-| 9 | [#212](https://github.com/NarubyRiverlione/steamboiler/issues/212) Under-frequency load shedding in stages, owned by the grid | needs-triage | [#208](https://github.com/NarubyRiverlione/steamboiler/issues/208) [#209](https://github.com/NarubyRiverlione/steamboiler/issues/209) |  |
-| 10 | [#213](https://github.com/NarubyRiverlione/steamboiler/issues/213) Auto-sync follows the grid frequency | needs-triage | [#208](https://github.com/NarubyRiverlione/steamboiler/issues/208) |  |
-| 11 | [#214](https://github.com/NarubyRiverlione/steamboiler/issues/214) Electrical page: frequency, trend, RoCoF and frequency lamps | needs-triage | [#208](https://github.com/NarubyRiverlione/steamboiler/issues/208) |  |
+| 1 | [#185](https://github.com/NarubyRiverlione/steamboiler/issues/185) Diesel generator shaft model: inertia, governor, overload as a speed fall | needs-triage |  |  |
+| 2 | [#186](https://github.com/NarubyRiverlione/steamboiler/issues/186) Diesel generator fuel: a day tank and run time | needs-triage |  |  |
+| 3 | [#193](https://github.com/NarubyRiverlione/steamboiler/issues/193) Local mechanical trips: their case is back since #196 (Safety bus dead with the Auxiliary bus live) | needs-triage |  |  |
+| 4 | [#194](https://github.com/NarubyRiverlione/steamboiler/issues/194) Unit aux breaker: local mechanical trip | needs-triage |  |  |
+| 5 | [#209](https://github.com/NarubyRiverlione/steamboiler/issues/209) Rest of the grid: droop response and a finite headroom | ready-for-agent |  | [#210](https://github.com/NarubyRiverlione/steamboiler/issues/210) [#212](https://github.com/NarubyRiverlione/steamboiler/issues/212) |
+| 6 | [#210](https://github.com/NarubyRiverlione/steamboiler/issues/210) Plant droop with a frequency bias on the MW controller | needs-triage | [#209](https://github.com/NarubyRiverlione/steamboiler/issues/209) |  |
+| 7 | [#211](https://github.com/NarubyRiverlione/steamboiler/issues/211) ANSI 81 on the generator breaker: off-frequency trips | needs-triage |  |  |
+| 8 | [#212](https://github.com/NarubyRiverlione/steamboiler/issues/212) Under-frequency load shedding in stages, owned by the grid | needs-triage | [#209](https://github.com/NarubyRiverlione/steamboiler/issues/209) |  |
+| 9 | [#213](https://github.com/NarubyRiverlione/steamboiler/issues/213) Auto-sync follows the grid frequency | needs-triage |  |  |
+| 10 | [#214](https://github.com/NarubyRiverlione/steamboiler/issues/214) Electrical page: frequency, trend, RoCoF and frequency lamps | needs-triage |  |  |
 
 ## Turbine auxiliaries: lube oil, turning gear, gland steam
 
@@ -74,9 +73,9 @@ Next: [#159](https://github.com/NarubyRiverlione/steamboiler/issues/159) Lube oi
 
 | # | Ticket | Status | Waiting on | Unblocks |
 | - | ------ | ------ | ---------- | -------- |
-| 12 | [#159](https://github.com/NarubyRiverlione/steamboiler/issues/159) Lube oil: emergency (coast-down) oil pump keeps pressure while the rotor coasts down | ready-for-agent |  |  |
-| 13 | [#162](https://github.com/NarubyRiverlione/steamboiler/issues/162) Vacuum breaker: an emergency stop lets air into the condenser and brakes the rotor | ready-for-agent |  |  |
-| 14 | [#170](https://github.com/NarubyRiverlione/steamboiler/issues/170) Lost auxiliary steam supply collapses the vacuum (gland sealing steam) | needs-triage |  |  |
+| 11 | [#159](https://github.com/NarubyRiverlione/steamboiler/issues/159) Lube oil: emergency (coast-down) oil pump keeps pressure while the rotor coasts down | ready-for-agent |  |  |
+| 12 | [#162](https://github.com/NarubyRiverlione/steamboiler/issues/162) Vacuum breaker: an emergency stop lets air into the condenser and brakes the rotor | ready-for-agent |  |  |
+| 13 | [#170](https://github.com/NarubyRiverlione/steamboiler/issues/170) Lost auxiliary steam supply collapses the vacuum (gland sealing steam) | needs-triage |  |  |
 
 ## Plant systems: components and physics expansion
 
@@ -84,11 +83,11 @@ Next: nothing ready (every ticket is waiting or needs triage).
 
 | # | Ticket | Status | Waiting on | Unblocks |
 | - | ------ | ------ | ---------- | -------- |
-| 15 | [#90](https://github.com/NarubyRiverlione/steamboiler/issues/90) Air preheater: flue gas heats the combustion air | needs-triage |  |  |
-| 16 | [#114](https://github.com/NarubyRiverlione/steamboiler/issues/114) Deaerator O2 readout and corrosion consequences | needs-triage |  |  |
-| 17 | [#150](https://github.com/NarubyRiverlione/steamboiler/issues/150) Reheat: steam returns to the boiler between turbine stages | needs-triage |  |  |
-| 18 | [#151](https://github.com/NarubyRiverlione/steamboiler/issues/151) Bypass desuperheating spray | needs-triage |  |  |
-| 19 | [#152](https://github.com/NarubyRiverlione/steamboiler/issues/152) Superheater protection: outlet safety valve, start-up vent and drains, high steam temperature trip | needs-triage |  |  |
+| 14 | [#90](https://github.com/NarubyRiverlione/steamboiler/issues/90) Air preheater: flue gas heats the combustion air | needs-triage |  |  |
+| 15 | [#114](https://github.com/NarubyRiverlione/steamboiler/issues/114) Deaerator O2 readout and corrosion consequences | needs-triage |  |  |
+| 16 | [#150](https://github.com/NarubyRiverlione/steamboiler/issues/150) Reheat: steam returns to the boiler between turbine stages | needs-triage |  |  |
+| 17 | [#151](https://github.com/NarubyRiverlione/steamboiler/issues/151) Bypass desuperheating spray | needs-triage |  |  |
+| 18 | [#152](https://github.com/NarubyRiverlione/steamboiler/issues/152) Superheater protection: outlet safety valve, start-up vent and drains, high steam temperature trip | needs-triage |  |  |
 
 ## Scenarios
 
@@ -96,8 +95,8 @@ Next: nothing ready (every ticket is waiting or needs triage).
 
 | # | Ticket | Status | Waiting on | Unblocks |
 | - | ------ | ------ | ---------- | -------- |
-| 20 | [#187](https://github.com/NarubyRiverlione/steamboiler/issues/187) Scenario: full dark start, diesel to generator to diesel stopped | needs-triage |  |  |
-| 21 | [#200](https://github.com/NarubyRiverlione/steamboiler/issues/200) Edge scenarios: grid-loss with the EMY diesel, ups-flat | needs-triage |  |  |
+| 19 | [#187](https://github.com/NarubyRiverlione/steamboiler/issues/187) Scenario: full dark start, diesel to generator to diesel stopped | needs-triage |  |  |
+| 20 | [#200](https://github.com/NarubyRiverlione/steamboiler/issues/200) Edge scenarios: grid-loss with the EMY diesel, ups-flat | needs-triage |  |  |
 
 ## UI and UX
 
@@ -105,16 +104,17 @@ Next: [#181](https://github.com/NarubyRiverlione/steamboiler/issues/181) Turbine
 
 | # | Ticket | Status | Waiting on | Unblocks |
 | - | ------ | ------ | ---------- | -------- |
-| 22 | [#176](https://github.com/NarubyRiverlione/steamboiler/issues/176) Board: review Page Up/Down navigation, maybe navigate only via the overview pages | needs-triage |  |  |
-| 23 | [#181](https://github.com/NarubyRiverlione/steamboiler/issues/181) Turbine page: Main steam valve open lamp in the speed control | ready-for-agent |  |  |
-| 24 | [#188](https://github.com/NarubyRiverlione/steamboiler/issues/188) Board: controller controls disabled on a dead vital bus | needs-triage |  |  |
-| 25 | [#192](https://github.com/NarubyRiverlione/steamboiler/issues/192) Deaerator steam source lamps both dark at low flow: steam use looks like zero | needs-triage |  |  |
-| 26 | [#206](https://github.com/NarubyRiverlione/steamboiler/issues/206) Control power permissive lamp beside the breakers (unit aux breaker first) | needs-triage |  |  |
+| 21 | [#176](https://github.com/NarubyRiverlione/steamboiler/issues/176) Board: review Page Up/Down navigation, maybe navigate only via the overview pages | needs-triage |  |  |
+| 22 | [#181](https://github.com/NarubyRiverlione/steamboiler/issues/181) Turbine page: Main steam valve open lamp in the speed control | ready-for-agent |  |  |
+| 23 | [#188](https://github.com/NarubyRiverlione/steamboiler/issues/188) Board: controller controls disabled on a dead vital bus | needs-triage |  |  |
+| 24 | [#192](https://github.com/NarubyRiverlione/steamboiler/issues/192) Deaerator steam source lamps both dark at low flow: steam use looks like zero | needs-triage |  |  |
+| 25 | [#206](https://github.com/NarubyRiverlione/steamboiler/issues/206) Control power permissive lamp beside the breakers (unit aux breaker first) | needs-triage |  |  |
 
 ## Sim core: tests, CI, tooling, snapshots
 
-Next: nothing ready (every ticket is waiting or needs triage).
+Next: [#215](https://github.com/NarubyRiverlione/steamboiler/issues/215) Split PowerPlantTick into named phases (complexity 11 → below 6)
 
 | # | Ticket | Status | Waiting on | Unblocks |
 | - | ------ | ------ | ---------- | -------- |
-| 27 | [#173](https://github.com/NarubyRiverlione/steamboiler/issues/173) Boiler warms by ~6e-7 K per tick when the feed pump delivers water at the boiler temperature (gas off) | needs-triage |  |  |
+| 26 | [#173](https://github.com/NarubyRiverlione/steamboiler/issues/173) Boiler warms by ~6e-7 K per tick when the feed pump delivers water at the boiler temperature (gas off) | needs-triage |  |  |
+| 27 | [#215](https://github.com/NarubyRiverlione/steamboiler/issues/215) Split PowerPlantTick into named phases (complexity 11 → below 6) | ready-for-agent |  |  |
