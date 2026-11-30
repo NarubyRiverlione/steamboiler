@@ -62,7 +62,7 @@ Next: [#211](https://github.com/NarubyRiverlione/steamboiler/issues/211) ANSI 81
 | 4 | [#194](https://github.com/NarubyRiverlione/steamboiler/issues/194) Unit aux breaker: local mechanical trip | needs-triage |  |  |
 | 5 | [#211](https://github.com/NarubyRiverlione/steamboiler/issues/211) ANSI 81 on the generator breaker: off-frequency trips | ready-for-agent |  | [#209](https://github.com/NarubyRiverlione/steamboiler/issues/209) |
 | 6 | [#209](https://github.com/NarubyRiverlione/steamboiler/issues/209) Rest of the grid: droop response and a finite headroom | ready-for-agent | [#211](https://github.com/NarubyRiverlione/steamboiler/issues/211) | [#210](https://github.com/NarubyRiverlione/steamboiler/issues/210) [#212](https://github.com/NarubyRiverlione/steamboiler/issues/212) |
-| 7 | [#210](https://github.com/NarubyRiverlione/steamboiler/issues/210) Plant droop with a frequency bias on the MW controller | needs-triage | [#209](https://github.com/NarubyRiverlione/steamboiler/issues/209) |  |
+| 7 | [#210](https://github.com/NarubyRiverlione/steamboiler/issues/210) Plant droop with a frequency bias on the MW controller | ready-for-agent | [#209](https://github.com/NarubyRiverlione/steamboiler/issues/209) |  |
 | 8 | [#212](https://github.com/NarubyRiverlione/steamboiler/issues/212) Under-frequency load shedding in stages, owned by the grid | needs-triage | [#209](https://github.com/NarubyRiverlione/steamboiler/issues/209) |  |
 | 9 | [#213](https://github.com/NarubyRiverlione/steamboiler/issues/213) Auto-sync follows the grid frequency | needs-triage |  |  |
 | 10 | [#214](https://github.com/NarubyRiverlione/steamboiler/issues/214) Electrical page: frequency, trend, RoCoF and frequency lamps | needs-triage |  |  |
