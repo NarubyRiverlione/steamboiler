@@ -66,9 +66,9 @@ const errorOutsideDeadband = (error: number): number => (Math.abs(error) <= Dead
  */
 export const respondingRestOfGrid: RestOfGrid = ({ frequency, scheduled, primary }, ceiling) => {
   const error: number = frequency - NominalFrequency
-  const target: number = (-errorOutsideDeadband(error) / (Droop * NominalFrequency)) * OnlineCapacity
-  const nextPrimary: number = primary + ((target - primary) * DeltaTime) / PrimaryLag
   const gain: number = OnlineCapacity / (Droop * NominalFrequency) // MW per Hz, the stiffness of the primary response
+  const target: number = -errorOutsideDeadband(error) * gain
+  const nextPrimary: number = primary + ((target - primary) * DeltaTime) / PrimaryLag
   const nextScheduled: number = clamp(scheduled - ((gain * error) / SecondaryTimeConstant) * DeltaTime, 0, ceiling)
   return { scheduled: nextScheduled, primary: nextPrimary, restOfGrid: clamp(nextScheduled + nextPrimary, 0, ceiling) }
 }
