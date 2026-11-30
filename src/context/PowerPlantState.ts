@@ -140,7 +140,10 @@ export type GridState = {
   frequency: number // Hz, the grid frequency; the shaft runs at 60 × this while synchronised (two poles)
   rocof: number // Hz/s, rate of change of frequency over the last CstGrid.RocofWindow
   recentFrequencies: number[] // Hz, the frequency at the end of each of the last RocofWindow / DeltaTime ticks, oldest first
-  restOfGrid: number // MW the rest of the grid supplies (a placeholder that balances exactly until #209)
+  restOfGrid: number // MW the rest of the grid supplies: scheduled + primary, limited to 0 .. CstGrid.Ceiling plus the plant's grid-fed auxiliary load (#209)
+  scheduled: number // MW the secondary control has scheduled (starts at the town demand); moved by an integral on the frequency error
+  primary: number // MW the droop response adds to the scheduled output, after its first-order lag
+  townDemand: number // MW the town draws at nominal frequency; starts at CstGrid.TownDemand, stepped by GRID_DEMAND_STEP (#209)
 }
 
 type PowerPlantState = {

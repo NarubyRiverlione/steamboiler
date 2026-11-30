@@ -380,6 +380,8 @@ const handlers: { [T in ActionType]: Handler<T> } = {
   SET_LOAD_SETPOINT: (state, { payload: { loadSetpoint } }) =>
     !isVitalBusLive(state) || loadSetpointRefusal(state.Turbine) ? state : withTurbine(state, { loadSetpoint: clamp(loadSetpoint, 0, CstTurbine.LoadSetpointLimit) }),
   //#endregion
+  // A scripted step of the town demand for headless scenarios (#209); not an operator control, so no refusal; never below 0
+  GRID_DEMAND_STEP: (state, { payload: { townDemand } }) => ({ ...state, Grid: { ...state.Grid, townDemand: Math.max(0, townDemand) } }),
 }
 
 // Back to Free: the integral is cleared and the reference follows the speed

@@ -23,10 +23,10 @@ describe("turbine-load", () => {
     expect(Math.abs(Turbine.rpm - CstTurbine.SyncRPM)).toBeLessThanOrEqual(CstTurbine.BreakerRPMMargin)
   })
 
-  test("the grid holds the speed at 3000 rpm throughout and the breaker never opens (#201)", () => {
+  test("the grid holds the speed within the sync window throughout and the breaker never opens (#201)", () => {
     for (const { state } of samples) {
       expect(state.Turbine.generatorBreaker).toBe(true)
-      expect(state.Turbine.rpm).toBe(CstTurbine.SyncRPM)
+      expect(Math.abs(state.Turbine.rpm - CstTurbine.SyncRPM)).toBeLessThanOrEqual(CstTurbine.BreakerRPMMargin) // the grid frequency follows the plant ramp a little (#209)
     }
   })
 

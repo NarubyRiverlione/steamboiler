@@ -15,7 +15,7 @@ describe("load-rejection", () => {
   test("the plant carries the full load on the grid before the generator breaker opens, at 3000 rpm", () => {
     const last = before[before.length - 1].state.Turbine
     expect(Math.abs(last.electricOutput - RejectionLoad)).toBeLessThan(0.5)
-    expect(last.rpm).toBe(SyncRPM)
+    expect(Math.abs(last.rpm - SyncRPM)).toBeLessThanOrEqual(BreakerRPMMargin)
   })
 
   // With the unit aux breaker closed the hand open keeps Synchronised (house load operation); the first tick's rise opens

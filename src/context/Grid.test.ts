@@ -1,17 +1,16 @@
 import { describe, expect, test } from "vitest"
 import { CstSimulation } from "./const"
-import { gridBalanceOf, GridTick, initialGrid, RestOfGrid } from "./Grid"
-import { makeInitialState } from "./PowerPlantReducer"
+import { gridBalanceOf, GridTick, initialGrid, respondingRestOfGrid, RestOfGrid } from "./Grid"
+import { makeInitialState, powerPlantReducer } from "./PowerPlantReducer"
 import PowerPlantState, { GridState, TurbineState } from "./PowerPlantState"
 
 const { DeltaTime } = CstSimulation
 const ticksIn = (seconds: number): number => Math.round(seconds / DeltaTime)
 
-// A rest of the grid that does not respond: it keeps supplying what it supplied at the start (#209 makes it respond)
+// A rest of the grid that does not respond: it keeps supplying a fixed output, to test the swing equation alone
 const fixedAt =
   (mw: number): RestOfGrid =>
-  () =>
-    mw
+  () => ({ scheduled: mw, primary: 0, restOfGrid: mw })
 
 const runFor = (seconds: number, start: GridState, plant: number, load: number, restOfGrid?: RestOfGrid): GridState => {
   let grid: GridState = start
@@ -19,18 +18,94 @@ const runFor = (seconds: number, start: GridState, plant: number, load: number, 
   return grid
 }
 
-describe("the rest of the grid as a placeholder (#208)", () => {
-  test("makes up the imbalance exactly, so the frequency stays at 50.00 Hz", () => {
-    const grid = runFor(60, initialGrid, 150, 1000)
+describe("the rest of the grid at rest (#209)", () => {
+  test("a plant that is off the grid and a town at its demand leave 50.00 Hz and the rest of the grid at the demand", () => {
+    const grid = runFor(600, initialGrid, 0, 1000)
     expect(grid.frequency).toBe(50)
-    expect(grid.rocof).toBe(0)
-    expect(grid.restOfGrid).toBeCloseTo(850, 9)
+    expect(grid.restOfGrid).toBe(1000)
+  })
+})
+
+describe("the primary response (#209)", () => {
+  const rest = (patch: Partial<GridState>): GridState => ({ ...initialGrid, ...patch })
+
+  test("is zero inside the 10 mHz deadband", () => {
+    expect(respondingRestOfGrid(rest({ frequency: 49.995 }), 1000).primary).toBe(0)
+    expect(respondingRestOfGrid(rest({ frequency: 50.01 }), 1000).primary).toBe(0)
   })
 
-  test("follows a plant output step at once", () => {
-    const grid = runFor(1, runFor(10, initialGrid, 150, 1000), 100, 1000)
-    expect(grid.frequency).toBe(50)
-    expect(grid.restOfGrid).toBeCloseTo(900, 9)
+  // Droop 5 %, 1050 MW online: 1050 / (0.05 · 50) = 420 MW per Hz, beyond the deadband: 0.2 Hz low is 0.19 Hz outside it
+  test("aims at 420 MW per Hz of error beyond the deadband, through a 10 s lag", () => {
+    const first = respondingRestOfGrid(rest({ frequency: 49.8, scheduled: 900 }), 1000)
+    expect(first.primary).toBeCloseTo((0.19 * 420 * 0.1) / 10, 9)
+    let state = rest({ frequency: 49.8, scheduled: 900 })
+    for (let i = 0; i < ticksIn(10); i++) state = { ...state, primary: respondingRestOfGrid(state, 1000).primary }
+    expect(state.primary / (0.19 * 420)).toBeCloseTo(1 - Math.exp(-1), 2)
+  })
+
+  test("backs off when the frequency is high", () => {
+    expect(respondingRestOfGrid(rest({ frequency: 50.2, scheduled: 900 }), 1000).primary).toBeLessThan(0)
+  })
+})
+
+describe("the secondary control (#209)", () => {
+  test("raises the scheduled output while the frequency is low, 420 MW/Hz over the 120 s time constant", () => {
+    const first = respondingRestOfGrid({ ...initialGrid, frequency: 49.9, scheduled: 900 }, 1000)
+    expect(first.scheduled - 900).toBeCloseTo(((420 * 0.1) / 120) * 0.1, 9)
+  })
+
+  test("lowers it while the frequency is high, and never below 0", () => {
+    expect(respondingRestOfGrid({ ...initialGrid, frequency: 50.1, scheduled: 900 }, 1000).scheduled).toBeLessThan(900)
+    expect(respondingRestOfGrid({ ...initialGrid, frequency: 50.1, scheduled: 0 }, 1000).scheduled).toBe(0)
+  })
+
+  test("holds the scheduled output at the ceiling instead of winding up", () => {
+    const grid = respondingRestOfGrid({ ...initialGrid, frequency: 49, scheduled: 1000 }, 1000)
+    expect(grid.scheduled).toBe(1000)
+    expect(grid.restOfGrid).toBe(1000)
+  })
+})
+
+describe("the rest of the grid answering a disturbance (#209)", () => {
+  const balance = (plant: number, townDemand = 1000): { plant: number; load: number } => ({ plant, load: townDemand })
+  const run = (seconds: number, start: GridState, plant: number, demand?: number): GridState => {
+    let grid: GridState = start
+    for (let i = 0; i < ticksIn(seconds); i++) grid = GridTick(grid, balance(plant, demand))
+    return grid
+  }
+  // The plant carried 150 MW and the rest of the grid the other 850 MW, at 50.00 Hz
+  const loaded: GridState = { ...initialGrid, restOfGrid: 850, scheduled: 850 }
+
+  test("a plant trip from 150 MW stays inside the spare capacity: the frequency falls, then 50.00 Hz returns", () => {
+    let grid: GridState = loaded
+    let nadir = 50
+    for (let i = 0; i < ticksIn(1800); i++) {
+      grid = GridTick(grid, balance(0))
+      nadir = Math.min(nadir, grid.frequency)
+    }
+    expect(nadir).toBeLessThan(49)
+    expect(grid.frequency).toBeCloseTo(50, 3)
+    expect(grid.restOfGrid).toBeCloseTo(1000, 1)
+  })
+
+  test("the headroom is finite: past it the frequency settles low and stays there", () => {
+    // 1060 + the plant's 150 MW against a ceiling of 1000: 210 MW more than the 150 spare
+    const grid = run(1800, loaded, 150, 1210)
+    expect(grid.restOfGrid).toBe(1000)
+    expect(grid.frequency).toBeLessThan(49)
+    expect(run(60, grid, 150, 1210).frequency).toBeCloseTo(grid.frequency, 1)
+  })
+
+  test("a demand step inside the spare capacity is restored to 50.00 Hz", () => {
+    expect(run(1800, loaded, 150, 1100).frequency).toBeCloseTo(50, 3)
+  })
+
+  test("the rest of the grid never supplies more than the ceiling plus the plant's auxiliary load", () => {
+    let grid: GridState = loaded
+    for (let i = 0; i < ticksIn(600); i++) {
+      grid = GridTick(grid, { plant: 0, load: 1004, auxiliary: 4 })
+      expect(grid.restOfGrid).toBeLessThanOrEqual(1004)
+    }
   })
 })
 
@@ -87,22 +162,34 @@ describe("the plant's part of the balance (#208)", () => {
   }
 
   test("on the grid with the auxiliary bus on the grid supply: the gross output in, the auxiliary load on the town's", () => {
-    expect(gridBalanceOf(plant({}, { generatorBreaker: true }))).toEqual({ plant: 120, load: 1004 })
+    expect(gridBalanceOf(plant({}, { generatorBreaker: true }))).toEqual({ plant: 120, load: 1004, auxiliary: 4 })
   })
 
   test("on the grid with the auxiliary bus on the unit aux breaker: the auxiliary load is still a grid load", () => {
-    expect(gridBalanceOf(plant({ gridSupplyBreaker: false }, { generatorBreaker: true, unitAuxBreaker: true }))).toEqual({ plant: 120, load: 1004 })
+    expect(gridBalanceOf(plant({ gridSupplyBreaker: false }, { generatorBreaker: true, unitAuxBreaker: true }))).toEqual({ plant: 120, load: 1004, auxiliary: 4 })
   })
 
   test("in house load operation the plant is off the grid: nothing in, the town alone", () => {
-    expect(gridBalanceOf(plant({ gridSupplyBreaker: false }, { generatorBreaker: false, unitAuxBreaker: true }))).toEqual({ plant: 0, load: 1000 })
+    expect(gridBalanceOf(plant({ gridSupplyBreaker: false }, { generatorBreaker: false, unitAuxBreaker: true }))).toEqual({ plant: 0, load: 1000, auxiliary: 0 })
   })
 
   test("on the diesel alone the auxiliary load is not on the grid", () => {
-    expect(gridBalanceOf(plant({ gridSupplyBreaker: false, dieselBreaker: true }))).toEqual({ plant: 0, load: 1000 })
+    expect(gridBalanceOf(plant({ gridSupplyBreaker: false, dieselBreaker: true }))).toEqual({ plant: 0, load: 1000, auxiliary: 0 })
   })
 
   test("with the generator motoring the plant draws from the grid", () => {
     expect(gridBalanceOf(plant({}, { generatorBreaker: true, electricOutput: -5 })).plant).toBe(-5)
+  })
+})
+
+describe("the scripted demand step (#209)", () => {
+  test("sets the town demand, which is then the load of the balance", () => {
+    const stepped = powerPlantReducer(makeInitialState(), { type: "GRID_DEMAND_STEP", payload: { townDemand: 1060 } })
+    expect(stepped.Grid.townDemand).toBe(1060)
+    expect(gridBalanceOf(stepped).load).toBeGreaterThanOrEqual(1060)
+  })
+
+  test("never sets a negative demand", () => {
+    expect(powerPlantReducer(makeInitialState(), { type: "GRID_DEMAND_STEP", payload: { townDemand: -5 } }).Grid.townDemand).toBe(0)
   })
 })

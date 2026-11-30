@@ -155,7 +155,13 @@ export const CstGrid = {
   NominalFrequency: 50, // Hz
   SystemSize: 1200, // MW: the town plus the rest of the grid; the plant (about 150 MW) is about 13 % of it (sizing, design-basis.md)
   InertiaConstant: 4, // s, H of the whole system on SystemSize, one constant
-  TownDemand: 1000, // MW, constant (the 24 h curve is M6; scripted steps come with #209)
+  TownDemand: 1000, // MW at the start (the 24 h curve is M6; scripted steps through GRID_DEMAND_STEP, #209)
+  Ceiling: 1000, // MW: the most the rest of the grid can supply for the town, the town demand at the start (it also covers the plant's own grid-fed auxiliary load); the spare capacity is what the plant is not supplying (#209)
+  OnlineCapacity: 1050, // MW: the rest of the grid's online capacity that the droop scales on, the 1200 MW system less the plant, rounded (#209)
+  Droop: 0.05, // pu: 5 %, the rest of the grid's governors go to full output at 5 % frequency error (NERC, ENTSO-E)
+  Deadband: 0.01, // Hz: 10 mHz, the primary response ignores the error inside it (SO GL Annex V: insensitivity plus deadband at most 10 mHz)
+  PrimaryLag: 10, // s: first-order lag of the primary response (ENTSO-E reference model: PT1, 10 s)
+  SecondaryTimeConstant: 120, // s: the secondary control (an integral on the frequency error) restores 50 Hz; tuned with the headless runner (#209, design-basis.md)
   LoadDamping: 1, // %/%: the load falls 1 % per 1 % of frequency below nominal; the town and the plant's grid-fed auxiliary load
   RocofWindow: 0.5, // s: RoCoF is the frequency change over this window
 }

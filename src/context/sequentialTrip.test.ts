@@ -31,7 +31,8 @@ describe("the sequential trip (#202, ADR 0027)", () => {
 
       const motoring: PowerPlantState = runTicks(tripped, ticksIn(2.8))
       expect(motoring.Turbine.generatorBreaker).toBe(true)
-      expect(motoring.Turbine.rpm).toBe(CstTurbine.SyncRPM)
+      // the grid sets the speed, and the 5 MW the plant now draws pulls the frequency down a little (#209)
+      expect(Math.abs(motoring.Turbine.rpm - CstTurbine.SyncRPM)).toBeLessThan(10)
       expect(motoring.Turbine.electricOutput).toBeLessThan(-4)
 
       // The steam flow follows the valve a tick later, so the pickup can start a tick or two after the trip
