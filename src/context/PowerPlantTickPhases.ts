@@ -13,6 +13,7 @@ import { settleEmergencyChain, isSafetyBusLive, isVitalBusLive, upsChargeAfter }
 import { rotorTurns, TurningGearTick } from "./Turbine/TurningGear"
 import { GlandSteamTick, glandSteamMass } from "./Turbine/GlandSteam"
 import { CondenserTick } from "./Condenser/CondenserTick"
+import { OffFrequencyTick } from "./Turbine/OffFrequency"
 import { ReversePowerTick } from "./Turbine/ReversePower"
 import { gridBalanceOf, GridTick } from "./Grid"
 import TurbineTick, { MainSteamValveLowPressureClosure, TurbineTripOnLowOil, TurbineTripWhenOpen } from "./Turbine/TurbineTick"
@@ -251,10 +252,13 @@ export function closeTick(supply: Supply, ticked: TickResult, levelHighHigh: boo
   return { ...metered, Grid: GridTick(state.Grid, gridBalanceOf(metered)) }
 }
 
-// Reverse power (#202): this tick's output times the relay; it opens the generator breaker on the Safety bus of the tick's start
+// The generator breaker's relays on the Safety bus of the tick's start: reverse power (#202) times this tick's output, then
+// off-frequency (ANSI 81, #211) reads the grid frequency of the last tick, the one the turbine ran at
 export function reversePower(supplied: PowerPlantState, steam: SteamPath): TurbineState {
-  return ReversePowerTick(
+  const controlPower: boolean = isSafetyBusLive(supplied)
+  const afterReversePower: TurbineState = ReversePowerTick(
     { ...steam.turbine, bypassSteamFlowOut: steam.bypassFlow, turbineSteamFlowOut: steam.turbineFlow },
-    isSafetyBusLive(supplied),
+    controlPower,
   )
+  return OffFrequencyTick(afterReversePower, supplied.Grid.frequency, controlPower)
 }

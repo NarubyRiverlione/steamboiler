@@ -79,6 +79,10 @@ export type TurbineState = {
   sequentialReversePowerTime: number // s the reverse power relay has picked up with the turbine tripped (the sequential stage, #202)
   backupReversePowerTime: number // s the reverse power relay has picked up, tripped or not (the backup stage, #202)
   reversePowerTripped: boolean // set when either reverse power stage opens the generator breaker, cleared by the next close (#202): the REVERSE POWER tile
+  underFrequencyTime: number // s the grid frequency has stayed in the under-frequency band with the generator breaker closed (ANSI 81, #211)
+  overFrequencyTime: number // s the grid frequency has stayed in the over-frequency band with the generator breaker closed (ANSI 81, #211)
+  underFrequencyTripped: boolean // set when ANSI 81 opens the generator breaker on under-frequency, cleared by the next close (#211): the UNDER FREQUENCY tile
+  overFrequencyTripped: boolean // set when ANSI 81 opens the generator breaker on over-frequency, cleared by the next close (#211): the OVER FREQUENCY tile
   turningGearEngaged: boolean // the turning gear holds the stopped rotor at a few rpm; the valve cannot open on a stopped rotor off the gear (ADR 0051)
   glandSteamOn: boolean // gland seal steam, an operator switch: the glands are sealed while it is on (ADR 0047)
   glandSteamShutOff: boolean // set when the plant shut the steam off because the rotor stopped, cleared when the steam is admitted again; an operator switch-off does not set it (ADR 0047)

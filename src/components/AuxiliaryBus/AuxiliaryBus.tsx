@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { isBusLive } from "../../context/AuxiliaryBus"
-import { isAtSyncSpeed, unitAuxBreakerCloseRefusal } from "../../utils/turbineCalculations"
+import { isInBreakerWindow, unitAuxBreakerCloseRefusal } from "../../utils/turbineCalculations"
 import usePowerPlant from "../../context/PowerPlantContext"
 import { BreakerSwitch } from "../board/BreakerSwitch"
 import { Display } from "../board/Display"
@@ -54,7 +54,7 @@ function AuxiliaryBus() {
             <span>Turbine speed</span>
             <Display label="Turbine speed" text={`${state.Turbine.rpm.toFixed(0)} RPM`} widest="9999 RPM" />
           </div>
-          <Lamp lit={isAtSyncSpeed(state.Turbine.rpm)} tone="ok" label="Ready to close" title="Lit when the speed is inside the synchronising window" />
+          <Lamp lit={isInBreakerWindow(state.Turbine)} tone="ok" label="Ready to close" title="Lit when the speed is inside the synchronising window, or while synchronised" />
         </div>
         <div className="board-group">
           <Lamp lit={isBusLive(state)} tone="ok" label="Auxiliary bus live" title="Lit while a breaker feeds the bus" />
