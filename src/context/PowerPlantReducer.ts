@@ -123,6 +123,10 @@ export const makeInitialState = (boilerStartVolume: number = CstBoiler.StartWate
     sequentialReversePowerTime: 0,
     backupReversePowerTime: 0,
     reversePowerTripped: false,
+    underFrequencyTime: 0,
+    overFrequencyTime: 0,
+    underFrequencyTripped: false,
+    overFrequencyTripped: false,
     turningGearEngaged: false,
     glandSteamOn: false, // the glands unsealed (ADR 0047)
     glandSteamShutOff: false,
@@ -368,8 +372,8 @@ const handlers: { [T in ActionType]: Handler<T> } = {
     const { generatorBreaker: wasClosed } = state.Turbine
     if (wasClosed) return openGeneratorBreaker(state)
     if (generatorBreakerCloseRefusal(state.Turbine)) return state
-    // A new sync puts out the REVERSE POWER tile (#202)
-    return withTurbine(state, { generatorBreaker: true, speedMode: "synchronised", runUpPoint: CstTurbine.SyncRPM, speedReference: CstTurbine.SyncRPM, pidIntegralError: 0, reversePowerTripped: false })
+    // A new sync puts out the REVERSE POWER (#202), UNDER FREQUENCY and OVER FREQUENCY (#211) tiles
+    return withTurbine(state, { generatorBreaker: true, speedMode: "synchronised", runUpPoint: CstTurbine.SyncRPM, speedReference: CstTurbine.SyncRPM, pidIntegralError: 0, reversePowerTripped: false, underFrequencyTripped: false, overFrequencyTripped: false })
   },
   // The auto-sync turn switch (#203): on only in Hold at 3000 rpm, off always; the vital bus feeds it, dead it ignores commands
   SET_AUTO_SYNC: (state, { payload: { on } }) => {

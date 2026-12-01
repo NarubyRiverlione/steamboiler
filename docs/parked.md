@@ -34,6 +34,15 @@ The prerequisites for automating the ticket workflow with Orca, detailed in
 
 Parked together with the orchestration plan itself.
 
+### Cumulative blade-fatigue record for ANSI 81 (was part of #211)
+
+Real turbine protection keeps an accumulated time per frequency band (cumulative blade fatigue), not a delay that
+resets when the frequency leaves the band. The sim has the plain delay per band (ADR 0027, `design-basis.md`).
+
+Parked because nothing drives the frequency in or out of a band repeatedly before #209, and the plain delay is enough
+to teach the protection. If it is built: a per-band accumulator that only decays slowly, and an operating record of it
+on the turbine page (open question 14 of [the M3 research note](research/2026-11-grid-m3.md)).
+
 ## UI
 
 ### History graphs in the app (was #36 and #102)

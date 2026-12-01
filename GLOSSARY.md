@@ -83,6 +83,10 @@ _Avoid_: Load controller, governor, MW PID
 The generator on the grid taking power instead of giving it: too little steam to cover the shaft loss, so the grid turns the shaft and the electric output reads below zero (5.0 MW in with the valve shut). Reverse power protection is the relay that ends it.
 _Avoid_: Reverse load, negative generation
 
+**ANSI 81 (off-frequency protection)**:
+The protection that opens the generator breaker when the grid frequency stays outside its band: instantly below 47.0 Hz or above 51.5 Hz, after 20 s between 47.0 and 47.5 Hz, after 30 min between 51.0 and 51.5 Hz. It reads the grid frequency, not the shaft speed, and does not trip the turbine, so the unit can sync again once the frequency recovers. It needs control power from the Safety bus. The **UNDER FREQUENCY** and **OVER FREQUENCY** tiles light when it opens the breaker and go out on the next close.
+_Avoid_: Frequency trip (the turbine is not tripped)
+
 **Reverse power**:
 The protection relay (ANSI 32) that opens the generator breaker when the generator motors: it picks up below minus half the motoring power (−2.5 MW). Its sequential stage acts after 3 s while the turbine is tripped; its backup stage acts after 20 s of motoring without a trip and trips the turbine too. It needs control power from the Safety bus. The REVERSE POWER tile lights when it opens the breaker.
 _Avoid_: Reverse power trip (it is a breaker opening; only the backup stage trips the turbine), anti-motoring
@@ -136,7 +140,7 @@ The electric output less the auxiliary load, in MW. Negative means the plant imp
 _Avoid_: Net demand, net load
 
 **House load operation**:
-The generator carries only the auxiliary bus, with the unit aux breaker closed and the generator breaker open: the unit runs on its own load (the island). Opening the generator breaker at a high load is a load rejection that the unit may not survive.
+The generator carries only the auxiliary bus, with the unit aux breaker closed and the generator breaker open: the unit runs on its own load (the island). The unit aux breaker's ±2 rpm speed window applies here only, with the shaft free; while synchronised the shaft follows the grid and ANSI 81 protects. Opening the generator breaker at a high load is a load rejection that the unit may not survive.
 _Avoid_: Island mode, islanding
 
 **Diesel generator**:

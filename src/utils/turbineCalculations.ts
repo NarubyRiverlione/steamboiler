@@ -140,9 +140,12 @@ export function autoSyncRefusal({ speedMode, runUpPoint, generatorBreaker }: Tur
   return !generatorBreaker && speedMode === "hold" && runUpPoint === CstTurbine.SyncRPM ? undefined : "Hold at 3000 rpm with the breaker open first"
 }
 
-// The unit aux breaker keeps the ±BreakerRPMMargin window breaker (#189)
-export function unitAuxBreakerCloseRefusal({ unitAuxBreaker, rpm }: TurbineState): string | undefined {
-  return unitAuxBreaker || isAtSyncSpeed(rpm) ? undefined : "Speed is outside the synchronising window"
+// The ±BreakerRPMMargin window applies with the generator breaker open only (#189, #211): synchronised, the shaft follows the grid and ANSI 81 protects
+export const isInBreakerWindow = ({ generatorBreaker, rpm }: TurbineState): boolean => generatorBreaker || isAtSyncSpeed(rpm)
+
+// The unit aux breaker closes inside the window while the generator breaker is open, and always while synchronised
+export function unitAuxBreakerCloseRefusal(turbine: TurbineState): string | undefined {
+  return turbine.unitAuxBreaker || isInBreakerWindow(turbine) ? undefined : "Speed is outside the synchronising window"
 }
 
 // Shaft inertia in kg·m²: J = 2·H·S / ω_s²

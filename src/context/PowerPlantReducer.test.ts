@@ -545,6 +545,13 @@ describe("powerPlantReducer", () => {
         expect(toggle(atRpm(0)).reversePowerTripped).toBe(false)
       })
 
+      // The tiles stay lit after an ANSI 81 opening until a new sync (#211)
+      test("a new close puts out the UNDER FREQUENCY and OVER FREQUENCY tiles", () => {
+        const afterRelay: PowerPlantState = { ...base, Turbine: { ...base.Turbine, rpm: CstTurbine.SyncRPM, underFrequencyTripped: true, overFrequencyTripped: true } }
+        expect(toggle(afterRelay).underFrequencyTripped).toBe(false)
+        expect(toggle(afterRelay).overFrequencyTripped).toBe(false)
+      })
+
       describe("Synchronised mode (#135)", () => {
         const speedModes: SpeedMode[] = ["free", "rampUp", "hold"]
         const synced = (speedMode: SpeedMode): PowerPlantState => ({

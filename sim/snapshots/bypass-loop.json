@@ -110,6 +110,10 @@
     "sequentialReversePowerTime": 0,
     "backupReversePowerTime": 0,
     "reversePowerTripped": false,
+    "underFrequencyTime": 0,
+    "overFrequencyTime": 0,
+    "underFrequencyTripped": false,
+    "overFrequencyTripped": false,
     "turningGearEngaged": true,
     "glandSteamOn": true,
     "glandSteamShutOff": false
