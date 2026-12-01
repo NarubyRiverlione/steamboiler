@@ -78,6 +78,11 @@ describe("Auxiliary bus page", () => {
     expect(liftCover("Unit aux breaker").getAttribute("title")).toBeNull()
   })
 
+  it("lights Ready to close and allows the close while synchronised, whatever the speed (#211)", () => {
+    renderPage({ Turbine: { ...makeInitialState().Turbine, generatorBreaker: true } }, false, 3100)
+    expect(screen.getByRole("img", { name: "Ready to close: on" })).toBeTruthy()
+  })
+
   it.each([1500, 3000])("has no message line on the page at %i rpm (#204, ADR 0054)", (rpm: number) => {
     renderPage({}, false, rpm)
     expect(document.querySelector(".board-lcd-msg")).toBeNull()

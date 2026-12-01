@@ -115,6 +115,13 @@ export const CstSimulation = {
     ReversePowerPickupShare: 0.5, // of the motoring power (SEL citing IEEE C37.102; design-basis.md)
     ReversePowerSequentialDelay: 3, // s, armed only while the turbine is tripped (Basler, search snippet only: an estimate)
     ReversePowerBackupDelay: 20, // s, motoring without a turbine trip (inside ABB's sourced 5-30 s)
+    // Off-frequency protection ANSI 81 (#211, ADR 0027): real-time figures on the 50 Hz grid, a plain delay per band (design-basis.md)
+    UnderFrequencyInstant: 47.0, // Hz: below it the breaker opens at once (GB, RfG Article 13)
+    UnderFrequencyBandTop: 47.5, // Hz: from 47.0 up to here the breaker opens after UnderFrequencyDelay
+    UnderFrequencyDelay: 20, // s (GB, RfG Article 13)
+    OverFrequencyInstant: 51.5, // Hz: above it the breaker opens at once (CE)
+    OverFrequencyBandBottom: 51.0, // Hz: from here up to 51.5 the breaker opens after OverFrequencyDelay
+    OverFrequencyDelay: 1800, // s, 30 min (CE)
   },
 }
 
