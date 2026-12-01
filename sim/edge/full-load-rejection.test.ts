@@ -18,7 +18,7 @@ describe("full-load-rejection", () => {
   test("the plant carries the full load on the grid at 3000 rpm before the breaker opens", () => {
     const last = before[before.length - 1].state
     expect(Math.abs(last.Turbine.electricOutput - LoadTarget)).toBeLessThan(0.5)
-    expect(last.Turbine.rpm).toBe(SyncRPM)
+    expect(Math.abs(last.Turbine.rpm - SyncRPM)).toBeLessThanOrEqual(BreakerRPMMargin)
     expect(last.Turbine.unitAuxBreaker).toBe(false)
   })
 

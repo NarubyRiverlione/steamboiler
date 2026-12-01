@@ -27,7 +27,7 @@ describe("vacuum-trip-load (#202)", () => {
   })
 
   test("no overspeed: the shaft never passes sync speed and coasts down after the opening", () => {
-    for (const { state } of after) expect(state.Turbine.rpm).toBeLessThanOrEqual(SyncRPM)
+    for (const { state } of after) expect(state.Turbine.rpm).toBeLessThanOrEqual(SyncRPM + 3) // the grid frequency may be a little above 50 Hz when the plant trips (#209)
     expect(samples[samples.length - 1].state.Turbine.rpm).toBeLessThan(SyncRPM - 500)
   })
 })

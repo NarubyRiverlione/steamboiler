@@ -22,6 +22,7 @@ type PowerPlantAction =
   | { type: "SELECT_RUN_UP_POINT"; payload: { runUpPoint: number } }
   | { type: "TOGGLE_GENERATOR_BREAKER" }
   | { type: "SET_AUTO_SYNC"; payload: { on: boolean } } // the auto-sync turn switch (#203)
+  | { type: "GRID_DEMAND_STEP"; payload: { townDemand: number } } // scripted town demand in MW, for headless scenarios (#209)
   | { type: "SET_LOAD_SETPOINT"; payload: { loadSetpoint: number } }
   // Grid supply breaker Actions (#141, ADR 0053): both always allowed; closing it opens the unit aux breaker (#189)
   | { type: "CLOSE_GRID_SUPPLY_BREAKER" }

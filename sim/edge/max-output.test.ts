@@ -23,7 +23,7 @@ describe("max-output", () => {
   test("the grid holds the speed and the breaker never opens, whatever the steam", () => {
     for (const { state } of samples) {
       expect(state.Turbine.generatorBreaker).toBe(true)
-      expect(state.Turbine.rpm).toBe(CstTurbine.SyncRPM)
+      expect(Math.abs(state.Turbine.rpm - CstTurbine.SyncRPM)).toBeLessThanOrEqual(CstTurbine.BreakerRPMMargin) // the grid frequency wanders a little (#209)
       expect(state.Turbine.turbineTripped).toBe(false)
     }
   })

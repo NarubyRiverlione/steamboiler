@@ -116,12 +116,20 @@ The grid the plant feeds: a town with a demand of its own (1000 MW) and the rest
 _Avoid_: Infinite bus, network, the grid (alone, when the town grid is meant)
 
 **Grid frequency**:
-The one frequency of the town grid, in Hz: it rises while supply exceeds the load and falls while the load exceeds it, slowed by the system's inertia (H = 4 s). While the generator breaker is closed it sets the shaft speed (60 × the frequency, two poles). 50.00 Hz until the rest of the grid responds (#209).
+The one frequency of the town grid, in Hz: it rises while supply exceeds the load and falls while the load exceeds it, slowed by the system's inertia (H = 4 s). While the generator breaker is closed it sets the shaft speed (60 × the frequency, two poles). It moves with the balance of the town's demand against the plant and the rest of the grid: a plant trip shows a RoCoF and a nadir.
 _Avoid_: Generator frequency (that follows the shaft, and equals it only on the grid), line frequency
 
 **RoCoF**:
 Rate of change of frequency: the grid frequency change over the last 500 ms, in Hz/s. A 60 MW shortfall on the town grid starts at about −0.31 Hz/s.
 _Avoid_: Frequency slope, df/dt (in text)
+
+**Headroom**:
+The spare capacity of the rest of the grid, in MW: its ceiling (the town demand, 1000 MW, plus the plant's own auxiliary load) less what it supplies. About what the plant is not supplying (152 MW at rated output), none with the plant off the grid. It does not regenerate: a full-load plant trip uses it all, and a further disturbance finds nothing left, so the frequency keeps falling.
+_Avoid_: Reserve, spinning reserve
+
+**Secondary control**:
+The slow integral on the frequency error that moves the rest of the grid's scheduled output, so the frequency returns to 50.00 Hz after a disturbance and while the plant ramps its load (time constant 120 s). Behind it the primary response (droop 5 %, 10 s lag, 10 mHz deadband) acts at once but leaves an offset.
+_Avoid_: AGC, load-frequency control
 
 **Unit aux breaker**:
 Lets the generator feed the auxiliary bus. It closes only inside the ±2 rpm window and auto-opens when the speed leaves it. Closing it while the grid supply breaker is closed opens the grid supply breaker on the same tick (the seamless transfer: the bus is never dead).

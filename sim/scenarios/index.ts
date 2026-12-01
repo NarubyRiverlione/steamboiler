@@ -22,6 +22,8 @@ import { sealWaterTrip } from "./seal-water-trip"
 import { startUpOrder } from "./start-up-order"
 import { sjaeClosedLoad } from "./sjae-closed-load"
 import { sprayStuckClosed } from "./spray-stuck-closed"
+import { gridPlantTrip } from "./grid-plant-trip"
+import { gridDemandStep } from "./grid-demand-step"
 import { houseLoadHold } from "./house-load-hold"
 import { houseLoadShort } from "./house-load-short"
 import { unitAuxTransfer } from "./unit-aux-transfer"
@@ -42,7 +44,7 @@ import { safetyBusDeadTrip } from "./safety-bus-dead-trip"
 export const goldenPath: Scenario[] = [bypassLoop, turbineRunup, turbineSync, turbineLoad]
 
 // Edge: drive the plant past one limit and check that its protection acts.
-export const edge: Scenario[] = [reliefLift, hotwellHigh, hotwellLow, boilerLow, boilerHigh, deaeratorHigh, heatUpAtLimit, lowPressureClose, maxOutput, returnStop, turbineOverspeed, turbineTrip, lubeOilTrip, turningGear, glandSeal, startUpOrder, sealWaterSteady, sealWaterTrip, vacuumLoss, sjaeClosedLoad, sprayStuckClosed, deaeratorVentClosed, deaeratorVentOpen, islandStart, dieselOverload, houseLoadHold, loadRejection, fullLoadRejection, houseLoadShort, unitAuxTransfer, vacuumTripLoad, reversePowerBackup, shortOfGas, safetyBusDeadTrip]
+export const edge: Scenario[] = [reliefLift, hotwellHigh, hotwellLow, boilerLow, boilerHigh, deaeratorHigh, heatUpAtLimit, lowPressureClose, maxOutput, returnStop, turbineOverspeed, turbineTrip, lubeOilTrip, turningGear, glandSeal, startUpOrder, sealWaterSteady, sealWaterTrip, vacuumLoss, sjaeClosedLoad, sprayStuckClosed, deaeratorVentClosed, deaeratorVentOpen, islandStart, dieselOverload, houseLoadHold, loadRejection, fullLoadRejection, houseLoadShort, unitAuxTransfer, vacuumTripLoad, reversePowerBackup, shortOfGas, safetyBusDeadTrip, gridPlantTrip, gridDemandStep]
 
 // Every scenario here is selectable with `pnpm sim <name>` and checked against every invariant.
 export const scenarios: Record<string, Scenario> = Object.fromEntries([...goldenPath, ...edge].map((s) => [s.name, s]))
