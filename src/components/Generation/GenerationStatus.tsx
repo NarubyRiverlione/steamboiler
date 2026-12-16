@@ -1,4 +1,4 @@
-/** Generation Status panel content: the generator load, the net output, the load setpoint and the breaker. */
+/** Generation Status panel content: the generator load (negative while motoring), the ramped load reference, the net output, the load setpoint and the breaker. */
 
 import { Display } from "../board/Display"
 import type { TurbineState } from "../Turbine/types"
@@ -15,7 +15,11 @@ export function GenerationStatus({ turbine, netOutput }: GenerationStatusProps) 
       <div className="board-readouts">
         <div className="board-readout">
           <span>Generator load</span>
-          <Display label="Generator load" text={`${turbine.electricOutput.toFixed(1)} MW`} widest="999.9 MW" />
+          <Display label="Generator load" text={`${turbine.electricOutput.toFixed(1)} MW`} widest="-999.9 MW" />
+        </div>
+        <div className="board-readout">
+          <span>Load reference</span>
+          <Display label="Load reference" text={`${turbine.loadReference.toFixed(1)} MW`} widest="999.9 MW" />
         </div>
         <div className="board-readout">
           <span>Net output</span>

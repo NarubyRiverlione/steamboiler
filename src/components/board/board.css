@@ -45,9 +45,6 @@
   --board-knob-pointer: #cfd2d6;
   --board-knob-rate-cap: #1c2b3a; /* the rate knob's own tint: neither red nor a lamp colour (ADR 0015) */
   --board-knob-rate-arc: #5d8fb8;
-  --board-knob-valve-rim: #a38b5a; /* a valve knob: a muted brass rim */
-  --board-knob-gas-rim: #b4504a; /* the gas rate knob: a muted red rim, softer than the alarm red */
-  --board-knob-pump-rim: #5d8fb8; /* a pump knob: a blue rim round the cap, the cap itself stays as on a valve */
   --board-panel-edge: #ffffff;
   --board-screw-bg: #c4c4c4;
   --board-screw-edge: #8f8f8f;
@@ -1069,16 +1066,40 @@ path.board-zone {
   fill: var(--board-knob-rate-cap);
 }
 
-.board-knob-turn .board-knob-bezel {
-  fill: var(--board-knob-valve-rim);
+/* The rim follows the overview medium of the component (#167) */
+.board-medium-heat .board-knob-bezel,
+.board-medium-heat .board-switch-rim {
+  fill: var(--board-mimic-heat);
 }
 
-.board-knob-rate .board-knob-bezel {
-  fill: var(--board-knob-gas-rim);
+.board-medium-steam .board-knob-bezel,
+.board-medium-steam .board-switch-rim {
+  fill: var(--board-mimic-steam);
 }
 
-.board-knob-pump .board-knob-bezel {
-  fill: var(--board-knob-pump-rim);
+.board-medium-water .board-knob-bezel,
+.board-medium-water .board-switch-rim {
+  fill: var(--board-mimic-water);
+}
+
+.board-medium-cooling .board-knob-bezel,
+.board-medium-cooling .board-switch-rim {
+  fill: var(--board-mimic-cooling);
+}
+
+.board-medium-power .board-knob-bezel,
+.board-medium-power .board-switch-rim {
+  fill: var(--board-mimic-power);
+}
+
+.board-medium-vacuum .board-knob-bezel,
+.board-medium-vacuum .board-switch-rim {
+  fill: var(--board-mimic-vacuum);
+}
+
+.board-medium-oil .board-knob-bezel,
+.board-medium-oil .board-switch-rim {
+  fill: var(--board-mimic-oil);
 }
 
 .board-knob-rate {
@@ -1140,6 +1161,11 @@ path.board-zone {
 .board-led-ok {
   fill: var(--board-zone-ok);
   filter: drop-shadow(0 0 4px var(--board-zone-ok));
+}
+
+.board-led-warn {
+  fill: var(--board-zone-warn);
+  filter: drop-shadow(0 0 4px var(--board-zone-warn));
 }
 
 .board-valve-knob {
@@ -1388,14 +1414,6 @@ path.board-zone {
 .board-switch-disabled {
   opacity: 0.6;
   cursor: not-allowed;
-}
-
-.board-switch-valve .board-switch-rim {
-  fill: var(--board-knob-valve-rim);
-}
-
-.board-switch-machine .board-switch-rim {
-  fill: var(--board-knob-pump-rim);
 }
 
 .board-switch-rim {
@@ -1755,32 +1773,16 @@ path.board-zone {
 }
 
 /* Board states (#144, ADR 0055) */
-.board-emergency {
-  background: color-mix(in srgb, var(--board-page-bg) 70%, #7a0f0f);
-  box-shadow: inset 0 0 6rem 1rem rgba(200, 20, 20, 0.45);
+/* Red lens (#197): a click-through multiply tint over the whole board, emergency state only */
+.board-emergency-lens {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+  background: #ffb0b0;
+  mix-blend-mode: multiply;
 }
 
-/* Body: the page and, in the emergency state, the UPS column beside it, so the page keeps its full height */
-.board-body {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  gap: 0.5rem;
-}
-
-.board-body > .board-main {
-  flex: 1;
-  min-width: 0;
-}
-
-.board-ups-strip {
-  flex-shrink: 0;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0.25rem 0;
-}
-
-.board-dark,
 .board-ended {
   align-items: center;
   justify-content: center;
@@ -1823,8 +1825,36 @@ path.board-zone {
   stroke-width: 3;
   stroke-linecap: round;
 }
-.board-breaker-symbol path {
+/* A breaker without a link draws no hit area; inside a link .board-node .board-node-hit keeps it transparent */
+.board-breaker-hit {
+  fill: none;
+  stroke: none;
+}
+/* An automatic breaker and its interlocked partner: a thin dashed frame on the footprint; the automatic one also an A in its lower right corner */
+.board-breaker-frame {
   stroke: #111;
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+}
+.board-overview .board-breaker-auto {
+  fill: #111;
+  font-size: 7px;
+  font-weight: 700;
+  text-anchor: end;
+}
+/* The dashed line from an automatic breaker to the breaker it is interlocked with, in the frame's weight (the symbol is scaled 150%) */
+.board-interlock {
+  fill: none;
+  stroke: #111;
+  stroke-width: 1.5;
+  stroke-dasharray: 4.5 3;
+}
+.board-breaker-symbol path,
+.board-breaker-symbol circle {
+  stroke: #111;
+}
+.board-breaker-symbol circle {
+  stroke-width: 2;
 }
 
 /* One colour per source, the UPS and each bus; the generator keeps the power medium yellow */

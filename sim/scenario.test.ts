@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { finalState, firstTimeWhere, runScenario, Scenario, trackLifts } from "./scenario"
+import { finalState, firstTimeWhere, runScenario, runScenarioWithLifts, Scenario, trackLifts, trackNadir } from "./scenario"
 import { scenarios } from "./scenarios"
 import { loadSnapshot } from "./snapshot"
 import { initialPowerPlantState, makeInitialState, makeUiStartState, powerPlantReducer } from "../src/context/PowerPlantReducer"
@@ -120,11 +120,11 @@ describe("cold initial state", () => {
   const rest: Scenario = { name: "test-rest", description: "Nothing on", duration: 600, sampleEvery: 60, actions: [] }
 
   // The scenarios start with the 35% drum, the app with 40% (ADR 0018); everything else is the same cold plant
-  test("is what the scenarios start from, and the UI differs only in the drum fill and the open UPS breaker (#142)", () => {
+  test("is what the scenarios start from, and the UI differs only in the drum fill", () => {
     expect(cold.Boiler.waterVolume).toBe(CstSimulation.CstBoiler.StartWaterVolume)
     expect(initialPowerPlantState).toEqual(makeUiStartState())
     expect(initialPowerPlantState.Boiler.waterVolume).toBe(CstSimulation.CstBoiler.UiStartWaterVolume)
-    expect({ ...initialPowerPlantState, Boiler: cold.Boiler, upsBreaker: true }).toEqual(cold)
+    expect({ ...initialPowerPlantState, Boiler: cold.Boiler }).toEqual(cold)
   })
 
   // 35 t of water at 4.196 kJ/kg·K plus 100 t of steel at 0.5 kJ/kg·K, 20 K above 0 °C: about 2932 + 1000 MJ
@@ -185,6 +185,25 @@ describe("trackLifts", () => {
   })
 })
 
+describe("trackNadir (#208)", () => {
+  const plant = makeInitialState()
+  const at = (frequency: number) => ({ ...plant, Grid: { ...plant.Grid, frequency } })
+
+  test("the first tick sets it", () => {
+    expect(trackNadir(undefined, at(50), 0)).toEqual({ time: 0, frequency: 50 })
+  })
+
+  test("keeps the lowest frequency and the time it came", () => {
+    const low = trackNadir(trackNadir(undefined, at(50), 0), at(49.9), 0.1)
+    expect(trackNadir(low, at(49.95), 0.2)).toEqual({ time: 0.1, frequency: 49.9 })
+  })
+
+  test("a run reports it; the placeholder rest of the grid holds 50.00 Hz", () => {
+    const { nadir } = runScenarioWithLifts({ name: "rest", description: "", duration: 5, sampleEvery: 1, actions: [] })
+    expect(nadir).toEqual({ time: 0, frequency: 50 })
+  })
+})
+
 describe("scenario registry", () => {
   test("registers every scenario under its own name, golden path first", () => {
     expect(Object.keys(scenarios)).toEqual([
@@ -215,12 +234,19 @@ describe("scenario registry", () => {
       "spray-stuck-closed",
       "deaerator-vent-closed",
       "deaerator-vent-open",
-      "dark-start",
+      "island-start",
       "diesel-overload",
       "house-load-hold",
       "load-rejection",
+      "full-load-rejection",
       "house-load-short",
       "unit-aux-transfer",
+      "vacuum-trip-load",
+      "reverse-power-backup",
+      "short-of-gas",
+      "safety-bus-dead-trip",
+      "grid-plant-trip",
+      "grid-demand-step",
     ])
     for (const [name, s] of Object.entries(scenarios)) expect(s.name).toBe(name)
   })

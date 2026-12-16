@@ -1,5 +1,5 @@
 import { Dispatch, createContext, useContext } from "react"
-import PowerPlantState, { SpeedMode } from "./PowerPlantState"
+import PowerPlantState, { EmySelector, SpeedMode } from "./PowerPlantState"
 import { PlaybackSpeed } from "./Playback"
 import PowerPlantAction from "./PowerPlantActions"
 
@@ -20,9 +20,12 @@ type PowerPlantContextType = {
   setSpeedMode: (speedMode: SpeedMode) => void
   selectRunUpPoint: (runUpPoint: number) => void
   toggleGeneratorBreaker: () => void
+  toggleAutoSync: () => void
   toggleGridSupplyBreaker: () => void // never refused; with no control power the reducer ignores it; closing it opens the unit aux breaker (#189)
   toggleUnitAuxBreaker: () => void // closes only inside the ±2 rpm window and opens the grid supply breaker with it (#189); with no control power the reducer ignores it
-  toggleUpsBreaker: () => void
+  toggleVitalFeedBreaker: () => void
+  toggleSafetyFeedBreaker: () => void
+  setEmySelector: (selector: EmySelector) => void // the EMY diesel selector (#198); the EMY breaker has no control
   // Onsite diesel (#175, ADR 0053)
   setDieselRun: (run: boolean) => void
   toggleDieselBreaker: () => void // never refused here; the reducer ignores a refused close

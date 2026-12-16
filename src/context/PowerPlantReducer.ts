@@ -3,7 +3,7 @@ import { deaeratorLevel, makeColdDeaerator } from "./Deaerator/DeaeratorTick"
 import { calculateBoilerPressure, calculateHeatingEnergy, calculateSteamInventory, waterMassOf } from "../utils/boilerCalculations"
 import { getBoilingPoint } from "../utils/steamTable"
 import { airMassOf, hotwellLevel, vapourPressureAt } from "../utils/condenserCalculation"
-import { isAboveMainSteamValveMinimum, generatorBreakerCloseRefusal, unitAuxBreakerCloseRefusal, loadSetpointRefusal, maxTurbineValvePosition, runUpPointRefusal, speedModeRefusal } from "../utils/turbineCalculations"
+import { isAboveMainSteamValveMinimum, isMwControlled, autoSyncRefusal, generatorBreakerCloseRefusal, unitAuxBreakerCloseRefusal, loadSetpointRefusal, maxTurbineValvePosition, runUpPointRefusal, speedModeRefusal } from "../utils/turbineCalculations"
 import PowerPlantAction from "./PowerPlantActions"
 import PowerPlantState, { BoilerState, CondenserState, DeaeratorState, TurbineState } from "./PowerPlantState"
 import PowerPlantTick from "./PowerPlantTick"
@@ -12,11 +12,14 @@ import { integralFor } from "./Boiler/Attemperator"
 import { isAtBoilerHighHigh, isBelowBurnerLowLow, metalEnergyOf } from "./Boiler/BoilerTick"
 import { resetTrip } from "./tripReset"
 import { isBusLive } from "./AuxiliaryBus"
-import { dieselBreakerCloseRefusal, openDieselBreaker } from "./Diesel"
-import { isSafetyBusLive, isVitalBusLive } from "./SafetyBus"
+import { isReadyToClose } from "./EmergencyDiesel"
+import { openedGeneratorBreaker } from "./Turbine/GeneratorBreaker"
+import { dieselBreakerCloseRefusal, hasCoolingPower, openDieselBreaker, stopDiesel } from "./Diesel"
+import { isSafetyBusLive, isVitalBusLive, settleEmergencyChain } from "./SafetyBus"
 import { turningGearRefusal } from "./Turbine/TurningGear"
 import { isOpeningRefused } from "./Turbine/ValveOpening"
 import { glandSteamRefusal } from "./Turbine/GlandSteam"
+import { initialGrid } from "./Grid"
 
 const { CstBoiler, CstCondenser, CstTurbine } = CstSimulation
 
@@ -102,6 +105,7 @@ export const makeInitialState = (boilerStartVolume: number = CstBoiler.StartWate
   Turbine: {
     electricOutput: 0, // MW,
     loadSetpoint: 0, // MW
+    loadReference: 0, // MW
     bypassValvePosition: 0,
     bypassSteamFlowOut: 0,
     turbineValvePosition: 0,
@@ -113,8 +117,16 @@ export const makeInitialState = (boilerStartVolume: number = CstBoiler.StartWate
     speedReference: 0,
     generatorBreaker: false, // Phase 4: Initially open
     unitAuxBreaker: false, // #189: the grid supply feeds the bus at the start
+    autoSync: false, // #203
     pidIntegralError: 0,
     turbineTripped: false,
+    sequentialReversePowerTime: 0,
+    backupReversePowerTime: 0,
+    reversePowerTripped: false,
+    underFrequencyTime: 0,
+    overFrequencyTime: 0,
+    underFrequencyTripped: false,
+    overFrequencyTripped: false,
     turningGearEngaged: false,
     glandSteamOn: false, // the glands unsealed (ADR 0047)
     glandSteamShutOff: false,
@@ -123,16 +135,19 @@ export const makeInitialState = (boilerStartVolume: number = CstBoiler.StartWate
   Diesel: { status: "stopped", startElapsed: 0 },
   dieselBreaker: false,
   gridSupplyBreaker: true, // closed: the grid feeds the auxiliary bus (#141)
-  // The UPS breaker is closed here so every scenario runs as before; the app (makeUiStartState) and dark-start open it
-  upsBreaker: true,
+  EmergencyDiesel: { status: "stopped", startElapsed: 0, warmupElapsed: 0 },
+  emySelector: "AUTO", // the default (#198, ADR 0056)
+  emyBreaker: false,
+  vitalFeedBreaker: true, // both closed: the chain starts normal (#196, ADR 0056)
+  safetyFeedBreaker: true,
   upsCharge: 100,
   simulationEnded: false,
   auxiliaryLoad: 0, // MW: no pump runs
+  Grid: initialGrid, // 50.00 Hz (#208)
 })
 
 // What the app starts from: the cold plant with the drum filled to 40% (ADR 0018)
-// The UPS breaker starts open: the operator closes it from the Auxiliary bus page (ADR 0055); scenarios and snapshots keep makeInitialState
-export const makeUiStartState = (): PowerPlantState => ({ ...makeInitialState(CstBoiler.UiStartWaterVolume), upsBreaker: false })
+export const makeUiStartState = (): PowerPlantState => makeInitialState(CstBoiler.UiStartWaterVolume)
 
 export const initialPowerPlantState: PowerPlantState = makeUiStartState()
 
@@ -270,19 +285,23 @@ const handlers: { [T in ActionType]: Handler<T> } = {
   OPEN_UNIT_AUX_BREAKER: (state) => (isSafetyBusLive(state) ? openUnitAuxBreaker(state) : state),
   //#endregion
 
-  //#region Onsite diesel generator (#169): starting needs no plant bus; the breaker needs the safety bus, the local trip does not
+  //#region Onsite diesel generator (#169): RUN needs the Vital bus for cooling (#199); the breaker needs the safety bus, the local trip does not
   SET_DIESEL_RUN: (state, { payload: { run } }) => {
-    if (run) return state.Diesel.status === "stopped" ? { ...state, Diesel: { status: "starting", startElapsed: 0 } } : state
-    return { ...openDieselBreaker(state), Diesel: { status: "stopped", startElapsed: 0 } }
+    if (run) return state.Diesel.status === "stopped" && hasCoolingPower(state) ? { ...state, Diesel: { status: "starting", startElapsed: 0 } } : state
+    return stopDiesel(state)
   },
   CLOSE_DIESEL_BREAKER: (state) => (!isSafetyBusLive(state) || dieselBreakerCloseRefusal(state) ? state : { ...state, dieselBreaker: true }),
   OPEN_DIESEL_BREAKER: (state) => (isSafetyBusLive(state) ? openDieselBreaker(state) : state),
   LOCAL_TRIP_DIESEL_BREAKER: (state) => openDieselBreaker(state),
   //#endregion
 
-  //#region UPS breaker (#143): the one control that needs no power
-  CLOSE_UPS_BREAKER: (state) => ({ ...state, upsBreaker: true }),
-  OPEN_UPS_BREAKER: (state) => ({ ...state, upsBreaker: false }),
+  //#region Emergency power chain (#196, ADR 0056): the changeover is automatic (the tick), the hand-back is the operator's
+  // Aux→Vital closes only on a live Auxiliary bus and needs control power, the operator can always open it; Vital→Safety closes only on a live Vital bus and needs none
+  CLOSE_VITAL_FEED_BREAKER: (state) => (isSafetyBusLive(state) && isBusLive(state) ? { ...state, vitalFeedBreaker: true, emyBreaker: false } : state),
+  OPEN_VITAL_FEED_BREAKER: (state) => settleEmergencyChain({ ...state, vitalFeedBreaker: false }),
+  CLOSE_SAFETY_FEED_BREAKER: (state) => (isVitalBusLive(state) && isReadyToClose(state) ? { ...state, safetyFeedBreaker: true } : state),
+  OPEN_SAFETY_FEED_BREAKER: (state) => ({ ...state, safetyFeedBreaker: false }),
+  SET_EMY_SELECTOR: (state, { payload: { selector } }) => ({ ...state, emySelector: selector }),
   //#endregion
 
   //#region Oil
@@ -299,9 +318,11 @@ const handlers: { [T in ActionType]: Handler<T> } = {
     withTurbine(state, {
       bypassValvePosition: clamp(state.Turbine.bypassValvePosition + payload.bypassValvePosition, 0, 1),
     }),
+  // While synchronised on the grid the MW controller owns the valve: every hand step is refused (#201); a trip still closes it.
   // Tripped, above the vacuum limit (ADR 0003) or at the overspeed limit (ADR 0040) the turbine may not take more steam: an
   // opening is refused, closing is always allowed; only a trip reset clears the flag (ADR 0043)
   ADJUST_STEAM_TURBINE_VALVE: (state, { payload }) => {
+    if (isMwControlled(state.Turbine)) return state
     const current: number = state.Turbine.turbineValvePosition
     const requested: number = clamp(current + payload.turbineValvePosition, 0, 1)
     if (requested > maxTurbineValvePosition(current, state.Condenser.pressure)) return state
@@ -344,19 +365,27 @@ const handlers: { [T in ActionType]: Handler<T> } = {
     })
   },
   // Allow closing the breaker if RPM is within the margin of sync speed; toggling a closed breaker opens it
-  // Whenever the breaker ends up open, the load and the load setpoint are 0 (ADR 0027)
-  // Closing enters Synchronised (PID on 3000 rpm); opening, by hand, returns to Free (#135)
+  // Whenever the breaker ends up open, the load, the load reference and the setpoint are 0 (ADR 0027)
+  // Closing enters Synchronised (the MW controller on the grid, #201); opening ends it in Hold at 3000 rpm (#135, #201)
   TOGGLE_GENERATOR_BREAKER: (state) => {
     if (!isSafetyBusLive(state)) return state
     const { generatorBreaker: wasClosed } = state.Turbine
     if (wasClosed) return openGeneratorBreaker(state)
     if (generatorBreakerCloseRefusal(state.Turbine)) return state
-    return withTurbine(state, { generatorBreaker: true, speedMode: "synchronised", runUpPoint: CstTurbine.SyncRPM, speedReference: CstTurbine.SyncRPM, pidIntegralError: 0 })
+    // A new sync puts out the REVERSE POWER (#202), UNDER FREQUENCY and OVER FREQUENCY (#211) tiles
+    return withTurbine(state, { generatorBreaker: true, speedMode: "synchronised", runUpPoint: CstTurbine.SyncRPM, speedReference: CstTurbine.SyncRPM, pidIntegralError: 0, reversePowerTripped: false, underFrequencyTripped: false, overFrequencyTripped: false })
+  },
+  // The auto-sync turn switch (#203): on only in Hold at 3000 rpm, off always; the vital bus feeds it, dead it ignores commands
+  SET_AUTO_SYNC: (state, { payload: { on } }) => {
+    if (!isVitalBusLive(state) || state.Turbine.autoSync === on || (on && autoSyncRefusal(state.Turbine))) return state
+    return withTurbine(state, { autoSync: on })
   },
   // Only with the generator breaker closed (loadSetpointRefusal; in house load operation it is open, #189); limited to 0 up to LoadSetpointLimit. The load follows at the load rate.
   SET_LOAD_SETPOINT: (state, { payload: { loadSetpoint } }) =>
     !isVitalBusLive(state) || loadSetpointRefusal(state.Turbine) ? state : withTurbine(state, { loadSetpoint: clamp(loadSetpoint, 0, CstTurbine.LoadSetpointLimit) }),
   //#endregion
+  // A scripted step of the town demand for headless scenarios (#209); not an operator control, so no refusal; never below 0
+  GRID_DEMAND_STEP: (state, { payload: { townDemand } }) => ({ ...state, Grid: { ...state.Grid, townDemand: Math.max(0, townDemand) } }),
 }
 
 // Back to Free: the integral is cleared and the reference follows the speed
@@ -368,11 +397,8 @@ const freeAt = (rpm: number): Pick<TurbineState, "speedMode" | "pidIntegralError
 
 // The one way a breaker opens, shared by the normal open and the local trip
 const openGridSupplyBreaker = (state: PowerPlantState): PowerPlantState => (state.gridSupplyBreaker ? { ...state, gridSupplyBreaker: false } : state)
-// With the unit aux breaker closed the generator goes on to carry the bus alone (house load operation): the governor stays in force and the tick sets the load
-const openGeneratorBreaker = (state: PowerPlantState): PowerPlantState =>
-  state.Turbine.unitAuxBreaker
-    ? withTurbine(state, { generatorBreaker: false, loadSetpoint: 0 })
-    : withTurbine(state, { generatorBreaker: false, electricOutput: 0, loadSetpoint: 0, ...freeAt(state.Turbine.rpm) })
+// The generator breaker opening is shared with the reverse power relay (#202)
+const openGeneratorBreaker = (state: PowerPlantState): PowerPlantState => ({ ...state, Turbine: openedGeneratorBreaker(state.Turbine) })
 // With the generator breaker open the generator is unloaded when this opens: back to Free, like any breaker opened by hand (#135)
 const openUnitAuxBreaker = (state: PowerPlantState): PowerPlantState => {
   if (!state.Turbine.unitAuxBreaker) return state

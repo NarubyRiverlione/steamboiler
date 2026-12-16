@@ -23,7 +23,7 @@ Each gate includes everything of the one above it. Test layers ([testing.md](tes
 |---|---|
 | Every commit | lint, unit tests; known failures are `test.fails` naming a ticket |
 | Ticket branch → `dev` | golden-path scenarios, crap report on the changed files (flags methods over the threshold, does not fail) |
-| `dev` → `main` | edge scenarios, runner speed guard |
+| `dev` → `main` | edge scenarios, runner speed guard, `README.md` updated: "Where we are" and "Where we are going" checked against the Milestones section of `ROADMAP.md` (run `pnpm roadmap` first) |
 
 The `dev` gate is run locally before the merge; GitHub cannot block a merge into `dev`. CI on every push to `dev` runs the layers again, edge included (reported, not required), so a regression shows near the commit that caused it. The `main` gate is the required check on the pull request.
 
@@ -35,7 +35,7 @@ Branch protection, not rulesets: a pull request is required (0 approvals, so the
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push to `dev` and every pull request into `main`. Job `check`: `pnpm install --frozen-lockfile`, `pnpm lint:ci` (eslint without `--fix`, then `tsc -b --noEmit`), `pnpm test` (Vitest runs once under `CI=true`), `pnpm test:perf`. `check` is the required status check on `main`.
+`.github/workflows/ci.yml` runs on every push to `dev` and every pull request into `main`. Job `check`: `pnpm install --frozen-lockfile`, `pnpm lint:ci` (eslint without `--fix`, then `tsc -b --noEmit`), `pnpm test` (Vitest runs once under `CI=true`), `pnpm test:perf`. On a pull request it first fails when the pull request leaves `README.md` unchanged (the release gate above; it checks that the README was touched, not what it says). `check` is the required status check on `main`.
 
 ## Deployment
 

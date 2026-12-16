@@ -67,8 +67,8 @@ describe("the unit aux breaker (#189, ADR 0053)", () => {
       expect(reduce({ type: "CLOSE_UNIT_AUX_BREAKER" }, slow)).toBe(slow)
     })
 
-    test("needs the safety bus: dead bus, battery breaker open, does nothing", () => {
-      const dead: PowerPlantState = { ...plant({ grid: false, unitAux: false, generator: false }), upsBreaker: false }
+    test("needs the safety bus: dead bus, flat battery, does nothing", () => {
+      const dead: PowerPlantState = { ...plant({ grid: false, unitAux: false, generator: false }), vitalFeedBreaker: false, safetyFeedBreaker: false, upsCharge: 0 }
       expect(reduce({ type: "CLOSE_UNIT_AUX_BREAKER" }, dead)).toBe(dead)
     })
 
@@ -125,7 +125,7 @@ describe("the unit aux breaker (#189, ADR 0053)", () => {
       expect(PowerPlantTick(plant({ grid: true, unitAux: false, generator: false })).Turbine.electricOutput).toBe(0)
     })
 
-    test("the unit aux breaker auto-opens when the speed leaves the window, like the generator breaker", () => {
+    test("the unit aux breaker auto-opens when the speed leaves the window (the generator breaker no longer does, #201)", () => {
       const out: PowerPlantState = plant({ grid: false, unitAux: true, generator: false }, SyncRPM + BreakerRPMMargin + 5)
       const ticked: PowerPlantState = PowerPlantTick(out)
       expect(ticked.Turbine.unitAuxBreaker).toBe(false)

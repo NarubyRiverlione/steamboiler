@@ -1,4 +1,4 @@
-import PowerPlantState, { SpeedMode } from "./PowerPlantState"
+import PowerPlantState, { EmySelector, SpeedMode } from "./PowerPlantState"
 import type { TripId } from "./tripReset"
 
 type PowerPlantAction =
@@ -21,6 +21,8 @@ type PowerPlantAction =
   | { type: "SET_SPEED_MODE"; payload: { speedMode: SpeedMode } }
   | { type: "SELECT_RUN_UP_POINT"; payload: { runUpPoint: number } }
   | { type: "TOGGLE_GENERATOR_BREAKER" }
+  | { type: "SET_AUTO_SYNC"; payload: { on: boolean } } // the auto-sync turn switch (#203)
+  | { type: "GRID_DEMAND_STEP"; payload: { townDemand: number } } // scripted town demand in MW, for headless scenarios (#209)
   | { type: "SET_LOAD_SETPOINT"; payload: { loadSetpoint: number } }
   // Grid supply breaker Actions (#141, ADR 0053): both always allowed; closing it opens the unit aux breaker (#189)
   | { type: "CLOSE_GRID_SUPPLY_BREAKER" }
@@ -37,9 +39,12 @@ type PowerPlantAction =
   | { type: "CLOSE_DIESEL_BREAKER" }
   | { type: "OPEN_DIESEL_BREAKER" }
   | { type: "LOCAL_TRIP_DIESEL_BREAKER" }
-  // Battery (UPS) breaker Actions (#143): manual, always available, even on a dead safety bus
-  | { type: "CLOSE_UPS_BREAKER" }
-  | { type: "OPEN_UPS_BREAKER" }
+  // Emergency power chain Actions (#196): Aux→Vital needs control power; Vital→Safety needs none, so a flat battery stays recoverable
+  | { type: "CLOSE_VITAL_FEED_BREAKER" }
+  | { type: "OPEN_VITAL_FEED_BREAKER" }
+  | { type: "CLOSE_SAFETY_FEED_BREAKER" }
+  | { type: "OPEN_SAFETY_FEED_BREAKER" }
+  | { type: "SET_EMY_SELECTOR"; payload: { selector: EmySelector } }
   // Lube oil Action (ADR 0050): the oil pump on or off
   | { type: "SET_OIL_PUMP"; payload: { pumpRunning: boolean } }
   // Turning gear Action (ADR 0051): engage or disengage by hand

@@ -19,7 +19,7 @@ The line between "wrong" (`P2`) and "new" is one test: does the ticket correct s
 
 ## Consequences
 
-- `ROADMAP.md` becomes one section per theme (in list order, `P1`/`P2` tickets in a section on top), not one per priority, with the next ready ticket of each theme named.
+- `ROADMAP.md` becomes one section per theme (in list order, `P1`/`P2` tickets in a section on top), not one per priority, with the next ready ticket of each theme named. Above the tickets, a Milestones section shows each epic and its next milestone (#207); it informs, it does not order.
 - Realism still comes first where it is wrong (`P2`), but a realism *expansion* is just a ticket in its theme, picked when the owner turns to that theme.
 - `P1` and `P2` are empty most of the time.
 - Follow-up in one change: the generator and its tests, `docs/agents/issue-tracker.md`, `CLAUDE.md` (Tickets), the `docs/README.md` index line, theme labels on every open ticket, retiring `P3`–`P5` labels.

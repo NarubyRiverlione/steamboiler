@@ -102,11 +102,26 @@ export const CstSimulation = {
     PID_Kd: 0.0005, // Derivative gain
 
     // Phase 4: Generator breaker constants
-    BreakerRPMMargin: 2, // Allow ±2 RPM from SyncRPM for breaker operation
+    BreakerRPMMargin: 2, // ±2 RPM from SyncRPM: the unit aux breaker closes inside it and auto-opens outside it (#189, #201)
+    SyncSlipMax: 4, // rpm: the generator breaker closes at a slip of 0 to +4 rpm (0 to +0.067 Hz, IEEE C50.13, positive slip only; #203, design-basis.md)
+    AutoSyncOffset: 3, // rpm: auto-sync aims the speed reference at SyncRPM + this (0.05 Hz, inside the sourced 0.02-0.1 Hz practice; #203, design-basis.md)
 
-    // Generator load (#71, ADR 0027): a constant-power resisting torque on the shaft
+    // Generator load (#71, ADR 0027): the load reference ramps at LoadRate on the grid (#201); in house load operation the load is a resisting torque
     LoadRate: 0.03, // share of rated output per minute, up and down (sourced from coal units, docs/research/2026-11-generator-load-rate.md)
+    // MW controller (#201, ADR 0027): pure integral on the turbine valve while synchronised; valve pu/s per pu of rated output error
+    MwControllerKi: 0.05, // a 20 s reset (sourced 0.005-0.2, IEEE PES-TR1 LCFB1, NERC 2019; design-basis.md)
     LoadSetpointLimit: 200, // MW: top of the 180-200 MWe class the utilities are sized for, so the steam limits the load, not the setpoint (design-basis.md)
+    // Reverse power relay (#202, ADR 0027): the pickup is minus half the motoring power (motoringPowerMW); the delays below
+    ReversePowerPickupShare: 0.5, // of the motoring power (SEL citing IEEE C37.102; design-basis.md)
+    ReversePowerSequentialDelay: 3, // s, armed only while the turbine is tripped (Basler, search snippet only: an estimate)
+    ReversePowerBackupDelay: 20, // s, motoring without a turbine trip (inside ABB's sourced 5-30 s)
+    // Off-frequency protection ANSI 81 (#211, ADR 0027): real-time figures on the 50 Hz grid, a plain delay per band (design-basis.md)
+    UnderFrequencyInstant: 47.0, // Hz: below it the breaker opens at once (GB, RfG Article 13)
+    UnderFrequencyBandTop: 47.5, // Hz: from 47.0 up to here the breaker opens after UnderFrequencyDelay
+    UnderFrequencyDelay: 20, // s (GB, RfG Article 13)
+    OverFrequencyInstant: 51.5, // Hz: above it the breaker opens at once (CE)
+    OverFrequencyBandBottom: 51.0, // Hz: from here up to 51.5 the breaker opens after OverFrequencyDelay
+    OverFrequencyDelay: 1800, // s, 30 min (CE)
   },
 }
 
@@ -133,7 +148,29 @@ export const CstAuxiliary = {
 // Onsite diesel generator (#169, ADR 0053): no shaft, it holds 50 Hz up to its rating
 export const CstDiesel = {
   StartTime: 10, // s from RUN to running (UNVERIFIED: about 10 s for a standby set)
-  RatedPower: 2.5, // MW: the dark-start peak of 1.99 MW plus a 0.5 MW margin (docs/plant/design-basis.md)
+  RatedPower: 2.5, // MW: the island-start peak of 1.99 MW plus a 0.5 MW margin (docs/plant/design-basis.md)
+}
+
+// Emergency (EMY) diesel (#198, ADR 0056, docs/research/2026-11-emergency-diesel.md): no rating, no overload; the warm-up is a fixed timer
+export const CstEmergencyDiesel = {
+  StartTime: 10, // s from start to running (UNVERIFIED: search snippets say ready to load in 10 s or less)
+  WarmUpTime: 60, // s from running to Ready to close (UNVERIFIED, playability: far under the UPS runtime)
+}
+
+// Town grid (#208, ADR 0046 M3, design-basis.md): one frequency for the whole system, the swing equation solved with explicit Euler
+export const CstGrid = {
+  NominalFrequency: 50, // Hz
+  SystemSize: 1200, // MW: the town plus the rest of the grid; the plant (about 150 MW) is about 13 % of it (sizing, design-basis.md)
+  InertiaConstant: 4, // s, H of the whole system on SystemSize, one constant
+  TownDemand: 1000, // MW at the start (the 24 h curve is M6; scripted steps through GRID_DEMAND_STEP, #209)
+  Ceiling: 1000, // MW: the most the rest of the grid can supply for the town, the town demand at the start (it also covers the plant's own grid-fed auxiliary load); the spare capacity is what the plant is not supplying (#209)
+  OnlineCapacity: 1050, // MW: the rest of the grid's online capacity that the droop scales on, the 1200 MW system less the plant, rounded (#209)
+  Droop: 0.05, // pu: 5 %, the rest of the grid's governors go to full output at 5 % frequency error (NERC, ENTSO-E)
+  Deadband: 0.01, // Hz: 10 mHz, the primary response ignores the error inside it (SO GL Annex V: insensitivity plus deadband at most 10 mHz)
+  PrimaryLag: 10, // s: first-order lag of the primary response (ENTSO-E reference model: PT1, 10 s)
+  SecondaryTimeConstant: 120, // s: the secondary control (an integral on the frequency error) restores 50 Hz; tuned with the headless runner (#209, design-basis.md)
+  LoadDamping: 1, // %/%: the load falls 1 % per 1 % of frequency below nominal; the town and the plant's grid-fed auxiliary load
+  RocofWindow: 0.5, // s: RoCoF is the frequency change over this window
 }
 
 // UPS (#143, ADR 0055, docs/research/2026-11-ups-runtime.md): the charge is 0-100 %, simulated seconds; a deliberate reduction from real station batteries (hours)
@@ -163,16 +200,16 @@ export const CstHeater = {
 // Deaerator vessel (ADR 0036, ADR 0037, figures in docs/plant/design-basis.md and docs/plant/deaerator.md); all estimates
 // to confirm in the headless runner
 export const CstDeaerator = {
-  TotalVolume: 150e3, // liters: 5 minutes of rated feedwater (192 kg/s) from the 50% working level down to the 38% low-low trip
+  TotalVolume: 150e3, // liters: sized on 5 minutes of the old 192 kg/s feedwater between the 50% working level and a 38% low-low (#112); the rated flow is 134 kg/s since #113 and the low-low is 12%, so the 38 points now hold about 7 minutes
   WorkingLevel: 0.5, // share of TotalVolume the vessel holds at 3 bar: the target line on the level gauge (ADR 0037)
-  LowLowLevel: 0.12, // share of TotalVolume: below it the boiler feed pump trips; 5 minutes of rated feedwater (38% of the volume) below the 50% working level (#112, design-basis.md)
+  LowLowLevel: 0.12, // share of TotalVolume: below it the boiler feed pump trips; the 38 points between it and the 50% working level hold about 7 minutes of the 134 kg/s rated feedwater (#112, design-basis.md)
   LowLevel: 0.25, // share of TotalVolume: the low level zone on the gauge starts here; its warning tile is on below it (UNVERIFIED estimate, #54, #137, see design-basis.md)
-  HighLevel: 0.75, // share of TotalVolume: the high level zone on the gauge starts here; its warning tile is on from it (UNVERIFIED estimate, #54, #137); no trip yet (#129)
-  HighHighLevel: 0.85, // share of TotalVolume: the red zone on the gauge starts here; display only, 22 m³ of headroom (UNVERIFIED estimate, #54, #129)
+  HighLevel: 0.75, // share of TotalVolume: the high level zone on the gauge starts here; its warning tile is on from it (UNVERIFIED estimate, #54, #137); no trip of its own, the trip is the high-high level (#129)
+  HighHighLevel: 0.85, // share of TotalVolume: the red zone on the gauge starts here; from it the condensation pump trips and latches (#129, ADR 0045); 22 m³ of headroom (UNVERIFIED estimate, #54)
   WorkingLow: 0.45, // share of TotalVolume: lower end of the green band on the level gauge, the 50% working level minus 5 points (UNVERIFIED estimate, #54)
   WorkingHigh: 0.55, // share of TotalVolume: upper end of the green band
-  FeedPump_Step: 100 / 300, // % per click, wheel notch or arrow key: 1 l/s (about 1 kg/s), #138; the pump flow is the CondensationPump_MaxFlowRate times the position (206 L/s needed at 192 kg/s and 134 °C, #112)
-  StartLevel: 0.5, // share of TotalVolume filled cold at ambient, in the app and in the scenarios: ends at about 59% at 3 bar (ADR 0037)
+  FeedPump_Step: 100 / 300, // % per click, wheel notch or arrow key: 1 l/s (about 1 kg/s), #138; the pump flow is the CondensationPump_MaxFlowRate times the position (about 144 L/s needed at the rated 134 kg/s and 134 °C, #112, #113)
+  StartLevel: 0.5, // share of TotalVolume filled cold at ambient, in the app and in the scenarios: peaks at about 54% at 3 bar in bypass-loop before the level hold (55.1% in deaerator.md; ADR 0037)
   Pressure: 3, // bar, held by the steam inlet valve (about 134 °C)
   ExtractionValveCapacity: 60, // kg/s the extraction valve passes: over-dimensioned, about 35 kg/s are needed at rated flow (design-basis.md)
   ExtractionOpeningRange: 0.5, // share of the setpoint the tap pressure must rise above it for the non-return valve to pass its full capacity: flow rises with the pressure margin, so no step when the tap crosses 3 bar (design-basis.md)

@@ -13,4 +13,5 @@
 
 - A release is a `dev` → `main` pull request; its page records what shipped.
 - CI also runs on every push to `dev`, so a red suite shows before release time.
+- A release updates `README.md` (Where we are, Where we are going) against the Milestones section of `ROADMAP.md`; the `check` job fails a pull request into `main` that leaves the README unchanged (#207). A hand-kept status goes stale between releases; tying it to the release keeps it as fresh as what users can try.
 - A failing test blocks the release until it is fixed. At adoption three `turbine-sync` tests already failed on `main` and `dev`.

@@ -13,5 +13,5 @@ The turbine trips when its speed is at or above the **overspeed limit** (`CstTur
 
 - No new flag and no new tile: `turbineTripped` and the "Turbine trip" tile cover it.
 - The peak is the tick of the trip, plus at most one tick while the steam flow stored in the last state still drives the rotor; the `turbine-overspeed` edge scenario pins it.
-- The bypass valve and the generator breaker are not touched. The generator and unit aux breakers open by themselves when the speed leaves ±2 rpm of sync (#189). A trip also ends the synchronised speed mode (back to Free, [ADR 0027](0027-generator-load-is-a-resisting-torque.md), #135).
+- The bypass valve and the generator breaker are not touched. With the generator breaker closed the grid holds the speed at 3000 rpm (#201), so the overspeed trip can only follow a breaker opening, a load rejection; a full-load rejection from 125 MW peaks at 3093 rpm and does not reach it (the `full-load-rejection` edge, #201). The unit aux breaker opens by itself when the speed leaves ±2 rpm of sync (#189). A trip also ends the synchronised speed mode (back to Free, [ADR 0027](0027-generator-load-is-a-resisting-torque.md), #135).
 - No golden-path or other edge scenario reaches `MaxRPM`; `max-output` keeps its load-rejection peak under it.

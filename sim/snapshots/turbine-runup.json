@@ -92,6 +92,7 @@
   "Turbine": {
     "electricOutput": 0,
     "loadSetpoint": 0,
+    "loadReference": 0,
     "bypassValvePosition": 0.05,
     "bypassSteamFlowOut": 11.478859360052637,
     "turbineValvePosition": 0.01749596827298619,
@@ -103,8 +104,16 @@
     "speedReference": 3000,
     "generatorBreaker": false,
     "unitAuxBreaker": false,
+    "autoSync": false,
     "pidIntegralError": 0.0011771721050080357,
     "turbineTripped": false,
+    "sequentialReversePowerTime": 0,
+    "backupReversePowerTime": 0,
+    "reversePowerTripped": false,
+    "underFrequencyTime": 0,
+    "overFrequencyTime": 0,
+    "underFrequencyTripped": false,
+    "overFrequencyTripped": false,
     "turningGearEngaged": false,
     "glandSteamOn": true,
     "glandSteamShutOff": false
@@ -119,8 +128,31 @@
   },
   "dieselBreaker": false,
   "gridSupplyBreaker": true,
-  "upsBreaker": true,
+  "EmergencyDiesel": {
+    "status": "stopped",
+    "startElapsed": 0,
+    "warmupElapsed": 0
+  },
+  "emySelector": "AUTO",
+  "emyBreaker": false,
+  "vitalFeedBreaker": true,
+  "safetyFeedBreaker": true,
   "upsCharge": 100,
   "simulationEnded": false,
-  "auxiliaryLoad": 0.7423476172410206
+  "auxiliaryLoad": 0.7423476172410206,
+  "Grid": {
+    "frequency": 49.99999106623327,
+    "rocof": -3.1940039946221077e-7,
+    "recentFrequencies": [
+      49.999991190062744,
+      49.99999115617192,
+      49.99999112424655,
+      49.999991094271955,
+      49.99999106623327
+    ],
+    "scheduled": 1000.7421155361797,
+    "primary": 2.67e-322,
+    "restOfGrid": 1000.7421155361797,
+    "townDemand": 1000
+  }
 }

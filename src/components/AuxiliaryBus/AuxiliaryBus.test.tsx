@@ -5,14 +5,17 @@ import { PowerPlantContext } from "../../context/PowerPlantContext"
 import { makeInitialState } from "../../context/PowerPlantReducer"
 import type PowerPlantState from "../../context/PowerPlantState"
 import AuxiliaryBus from "./AuxiliaryBus"
-import { UpsGroup } from "./UpsGroup"
+import { CstSimulation } from "../../context/const"
 
 type Ctx = ContextType<typeof PowerPlantContext>
+
+const OutsideWindow = "Speed is outside the synchronising window"
+const { SyncRPM, BreakerRPMMargin } = CstSimulation.CstTurbine
 
 function renderPage(patch: Partial<PowerPlantState> = {}, unitAuxBreaker = false, rpm = 3000) {
   const state: PowerPlantState = { ...makeInitialState(), ...patch }
   state.Turbine = { ...state.Turbine, unitAuxBreaker, rpm }
-  const fns = { toggleGridSupplyBreaker: vi.fn(), toggleUnitAuxBreaker: vi.fn(), toggleUpsBreaker: vi.fn() }
+  const fns = { toggleGridSupplyBreaker: vi.fn(), toggleUnitAuxBreaker: vi.fn() }
   render(
     <PowerPlantContext.Provider value={{ state, dispatch: vi.fn(), ...fns } as unknown as Ctx}>
       <AuxiliaryBus />
@@ -36,11 +39,9 @@ describe("Auxiliary bus page", () => {
     expect(fns.toggleGridSupplyBreaker).toHaveBeenCalledTimes(1)
   })
 
-  it("is not disabled with the grid supply breaker open and no control power either", () => {
-    renderPage({ gridSupplyBreaker: false, upsBreaker: false })
-    const breaker: HTMLElement = liftCover("Grid supply breaker")
-    expect(breaker.getAttribute("aria-disabled")).toBeNull()
-    expect(screen.getByRole("img", { name: "Control power: off" })).toBeTruthy()
+  it("is not disabled with the grid supply breaker open", () => {
+    renderPage({ gridSupplyBreaker: false })
+    expect(liftCover("Grid supply breaker").getAttribute("aria-disabled")).toBeNull()
   })
 
   it("lights Auxiliary bus live exactly while a breaker feeds the bus", () => {
@@ -63,11 +64,38 @@ describe("Auxiliary bus page", () => {
     expect(screen.getByRole("img", { name: "Ready to close: on" })).toBeTruthy()
   })
 
-  it("blocks closing the unit aux breaker outside the sync window, with the reason", () => {
+  it("blocks closing the unit aux breaker outside the sync window, the reason in its tooltip only (#204)", () => {
     renderPage({}, false, 1500)
-    expect(liftCover("Unit aux breaker").getAttribute("aria-disabled")).toBe("true")
+    const breaker: HTMLElement = liftCover("Unit aux breaker")
+    expect(breaker.getAttribute("aria-disabled")).toBe("true")
+    expect(breaker.getAttribute("title")).toBe(OutsideWindow)
     expect(screen.getByRole("img", { name: "Ready to close: off" })).toBeTruthy()
-    expect(screen.getByText("Speed is outside the synchronising window")).toBeTruthy()
+    expect(screen.queryByText(OutsideWindow)).toBeNull()
+  })
+
+  it("gives the unit aux breaker no refusal tooltip inside the sync window", () => {
+    renderPage()
+    expect(liftCover("Unit aux breaker").getAttribute("title")).toBeNull()
+  })
+
+  it("lights Ready to close and allows the close while synchronised, whatever the speed (#211)", () => {
+    renderPage({ Turbine: { ...makeInitialState().Turbine, generatorBreaker: true } }, false, 3100)
+    expect(screen.getByRole("img", { name: "Ready to close: on" })).toBeTruthy()
+  })
+
+  it.each([1500, 3000])("has no message line on the page at %i rpm (#204, ADR 0054)", (rpm: number) => {
+    renderPage({}, false, rpm)
+    expect(document.querySelector(".board-lcd-msg")).toBeNull()
+  })
+
+  it.each<[number, "on" | "off"]>([
+    [SyncRPM - BreakerRPMMargin - 1, "off"],
+    [SyncRPM - BreakerRPMMargin, "on"],
+    [SyncRPM + BreakerRPMMargin, "on"],
+    [SyncRPM + BreakerRPMMargin + 1, "off"],
+  ])("lights Ready to close exactly inside the sync window: %i rpm is %s", (rpm: number, lamp: "on" | "off") => {
+    renderPage({}, false, rpm)
+    expect(screen.getByRole("img", { name: `Ready to close: ${lamp}` })).toBeTruthy()
   })
 
   it("shows the auxiliary load in MW", () => {
@@ -75,31 +103,9 @@ describe("Auxiliary bus page", () => {
     expect(screen.getByLabelText("Auxiliary load").textContent).toBe("3.5 MW")
   })
 
-  it("toggles the battery breaker, shows the charge and follows the safety bus", () => {
-    const fns = renderPage({ upsBreaker: true, upsCharge: 64 })
-    expect(screen.getByRole("meter", { name: "UPS charge" }).getAttribute("aria-valuenow")).toBe("64")
-    expect(screen.getByRole("img", { name: "Control power: on" })).toBeTruthy()
-    fireEvent.click(liftCover("Battery breaker"))
-    expect(fns.toggleUpsBreaker).toHaveBeenCalledTimes(1)
-  })
-
-  it("has Control power off with a dead Auxiliary bus and the battery breaker open or the charge empty", () => {
-    renderPage({ gridSupplyBreaker: false, upsBreaker: false, upsCharge: 100 }, false)
-    expect(screen.getByRole("img", { name: "Control power: off" })).toBeTruthy()
-  })
-
-  it("has Control power on from the Auxiliary bus with the battery breaker open (#190)", () => {
-    renderPage({ upsBreaker: false })
-    expect(screen.getByRole("img", { name: "Control power: on" })).toBeTruthy()
-  })
-})
-
-describe("UpsGroup", () => {
-  it("renders on its own with the state and one callback", () => {
-    const onToggle = vi.fn()
-    render(<UpsGroup state={{ ...makeInitialState(), gridSupplyBreaker: false, upsCharge: 0 }} onToggleUpsBreaker={onToggle} />)
-    expect(screen.getByRole("img", { name: "Control power: off" })).toBeTruthy()
-    fireEvent.click(liftCover("Battery breaker"))
-    expect(onToggle).toHaveBeenCalledTimes(1)
+  it("has no UPS group any more (#196): it lives on the Emergency power page", () => {
+    renderPage()
+    expect(screen.queryByRole("meter", { name: "UPS charge" })).toBeNull()
+    expect(screen.queryByRole("img", { name: "Control power: on" })).toBeNull()
   })
 })

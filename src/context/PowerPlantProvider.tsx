@@ -4,7 +4,7 @@ import { PowerPlantContext } from "./PowerPlantContext.tsx"
 import PowerPlantAction from "./PowerPlantActions.ts"
 import { PlaybackSpeed, WallClock, simulatedSeconds, startWallClock, ticksDue } from "./Playback.ts"
 import { makeInitialSimulation, simulationReducer } from "./SimulationReducer.ts"
-import { SpeedMode } from "./PowerPlantState.ts"
+import { EmySelector, SpeedMode } from "./PowerPlantState.ts"
 
 // Provider
 function PowerPlantProvider({ children }: { children: ReactNode }) {
@@ -80,14 +80,23 @@ function PowerPlantProvider({ children }: { children: ReactNode }) {
   const toggleGeneratorBreaker = () => {
     dispatch({ type: "TOGGLE_GENERATOR_BREAKER" })
   }
+  const toggleAutoSync = () => {
+    dispatch({ type: "SET_AUTO_SYNC", payload: { on: !state.Turbine.autoSync } })
+  }
   const toggleGridSupplyBreaker = () => {
     dispatch({ type: state.gridSupplyBreaker ? "OPEN_GRID_SUPPLY_BREAKER" : "CLOSE_GRID_SUPPLY_BREAKER" })
   }
   const toggleUnitAuxBreaker = () => {
     dispatch({ type: state.Turbine.unitAuxBreaker ? "OPEN_UNIT_AUX_BREAKER" : "CLOSE_UNIT_AUX_BREAKER" })
   }
-  const toggleUpsBreaker = () => {
-    dispatch({ type: state.upsBreaker ? "OPEN_UPS_BREAKER" : "CLOSE_UPS_BREAKER" })
+  const toggleVitalFeedBreaker = () => {
+    dispatch({ type: state.vitalFeedBreaker ? "OPEN_VITAL_FEED_BREAKER" : "CLOSE_VITAL_FEED_BREAKER" })
+  }
+  const toggleSafetyFeedBreaker = () => {
+    dispatch({ type: state.safetyFeedBreaker ? "OPEN_SAFETY_FEED_BREAKER" : "CLOSE_SAFETY_FEED_BREAKER" })
+  }
+  const setEmySelector = (selector: EmySelector) => {
+    dispatch({ type: "SET_EMY_SELECTOR", payload: { selector } })
   }
   const setDieselRun = (run: boolean) => {
     dispatch({ type: "SET_DIESEL_RUN", payload: { run } })
@@ -177,11 +186,14 @@ function PowerPlantProvider({ children }: { children: ReactNode }) {
         selectRunUpPoint,
         setLoadSetpoint,
         toggleGeneratorBreaker,
+        toggleAutoSync,
         toggleGridSupplyBreaker,
         toggleUnitAuxBreaker,
         setDieselRun,
         toggleDieselBreaker,
-        toggleUpsBreaker,
+        toggleVitalFeedBreaker,
+        setEmySelector,
+        toggleSafetyFeedBreaker,
         // lube oil action
         toggleOilPump,
         // turning gear action

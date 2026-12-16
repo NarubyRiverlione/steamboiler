@@ -1,9 +1,10 @@
-/** Generator Load group: the MW dial (actual load and setpoint), the load setpoint knob and the field the setpoint is typed into. */
+/** Generator Load group: the MW dial (actual load, down to motoring, and setpoint), the load setpoint knob, the field the setpoint is typed into and the Breaker closed permissive lamp (ADR 0054). */
 
 import { useState } from "react"
 import { CstSimulation } from "../../context/const"
 import { loadSetpointRefusal, ratedOutputMW } from "../../utils/turbineCalculations"
 import { Knob } from "../board/Knob"
+import { Lamp } from "../board/Lamp"
 import { RoundGauge, type GaugeZone } from "../board/RoundGauge"
 import type { TurbineState } from "../Turbine/types"
 
@@ -12,9 +13,11 @@ const {
 } = CstSimulation
 
 const LOAD_KNOB_STEP = 5 // MW per arrow key press or wheel notch
+const DIAL_MIN = -50 // MW: the dial reads below zero while the generator motors (#201), one major division
 
-// Green up to the rated output; above it the setpoint is allowed but the steam, not the generator, sets the limit (design-basis.md)
+// Amber below zero (motoring, #201); green up to the rated output; above it the setpoint is allowed but the steam, not the generator, sets the limit (design-basis.md)
 const LOAD_ZONES: readonly GaugeZone[] = [
+  { from: DIAL_MIN, to: 0, tone: "warn" },
   { from: 0, to: ratedOutputMW, tone: "ok" },
   { from: ratedOutputMW, to: LoadSetpointLimit, tone: "warn" },
 ]
@@ -49,7 +52,7 @@ export function GeneratorLoadGroup({ turbine, onSetLoadSetpoint }: GeneratorLoad
         unit="MW"
         value={turbine.electricOutput}
         setpoint={turbine.loadSetpoint}
-        min={0}
+        min={DIAL_MIN}
         max={LoadSetpointLimit}
         major={50}
         minor={10}
@@ -60,6 +63,7 @@ export function GeneratorLoadGroup({ turbine, onSetLoadSetpoint }: GeneratorLoad
       </label>
       <Knob
         label="Load setpoint knob"
+        medium="power"
         value={Math.round(turbine.loadSetpoint)}
         min={0}
         max={LoadSetpointLimit}
@@ -86,7 +90,7 @@ export function GeneratorLoadGroup({ turbine, onSetLoadSetpoint }: GeneratorLoad
           if (event.key === "Enter") applyLoad()
         }}
       />
-      {loadRefusal !== undefined && <p className="board-lcd-msg">{loadRefusal}</p>}
+      <Lamp lit={turbine.generatorBreaker} tone="ok" label="Breaker closed" />
     </div>
   )
 }

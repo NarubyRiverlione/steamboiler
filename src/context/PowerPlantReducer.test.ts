@@ -5,6 +5,7 @@ import PowerPlantState, { SpeedMode } from "./PowerPlantState"
 import PowerPlantTick from "./PowerPlantTick"
 import { makeInitialState, powerPlantReducer } from "./PowerPlantReducer"
 import { ratedOutputMW } from "../utils/turbineCalculations"
+import { isVitalBusLive } from "./SafetyBus"
 
 const { CstBoiler, CstCondenser, CstTurbine } = CstSimulation
 // The lube oil pump runs: the turbine valve may open (ADR 0050)
@@ -478,30 +479,77 @@ describe("powerPlantReducer", () => {
       })
     })
 
+    describe("auto-sync switch (#203)", () => {
+      const holding = (patch: Partial<PowerPlantState["Turbine"]> = {}): PowerPlantState => ({
+        ...base,
+        Turbine: { ...base.Turbine, speedMode: "hold", runUpPoint: CstTurbine.SyncRPM, rpm: CstTurbine.SyncRPM - 1, generatorBreaker: false, ...patch },
+      })
+      const setAuto = (on: boolean, state: PowerPlantState): PowerPlantState => reduce({ type: "SET_AUTO_SYNC", payload: { on } }, state)
+
+      test("turns on in Hold at the 3000 rpm run-up point", () => {
+        expect(setAuto(true, holding()).Turbine.autoSync).toBe(true)
+      })
+
+      test.each([
+        ["Free", { speedMode: "free" as const }],
+        ["Ramp up", { speedMode: "rampUp" as const }],
+        ["Synchronised", { speedMode: "synchronised" as const }],
+        ["Hold at another run-up point", { runUpPoint: 1500 }],
+        ["the breaker closed", { generatorBreaker: true }],
+      ])("is refused in %s", (_name, patch) => {
+        const state: PowerPlantState = holding(patch)
+        expect(setAuto(true, state)).toBe(state)
+      })
+
+      test("turns off by hand", () => {
+        const on: PowerPlantState = setAuto(true, holding())
+        expect(setAuto(false, on).Turbine.autoSync).toBe(false)
+      })
+
+      test("ignores commands with the vital bus dead", () => {
+        const dead: PowerPlantState = { ...holding(), vitalFeedBreaker: false, emyBreaker: false }
+        expect(isVitalBusLive(dead)).toBe(false)
+        expect(setAuto(true, dead)).toBe(dead)
+      })
+    })
+
     describe("generator breaker", () => {
       const atRpm = (rpm: number): PowerPlantState => ({ ...base, Turbine: { ...base.Turbine, rpm } })
       const toggle = (state: PowerPlantState) => reduce({ type: "TOGGLE_GENERATOR_BREAKER" }, state).Turbine
 
-      test("closes only within the RPM margin of sync speed", () => {
-        const margin = CstTurbine.BreakerRPMMargin
+      test("closes only at a slip of 0 to +SyncSlipMax rpm (#203)", () => {
+        const max = CstTurbine.SyncSlipMax
         expect(CstTurbine.SyncRPM).toBe(3000)
         expect(toggle(atRpm(CstTurbine.SyncRPM)).generatorBreaker).toBe(true)
-        expect(toggle(atRpm(CstTurbine.SyncRPM - margin)).generatorBreaker).toBe(true)
-        expect(toggle(atRpm(CstTurbine.SyncRPM + margin)).generatorBreaker).toBe(true)
-        expect(toggle(atRpm(CstTurbine.SyncRPM - margin - 1)).generatorBreaker).toBe(false)
-        expect(toggle(atRpm(CstTurbine.SyncRPM + margin + 1)).generatorBreaker).toBe(false)
+        expect(toggle(atRpm(CstTurbine.SyncRPM + max)).generatorBreaker).toBe(true)
+        expect(toggle(atRpm(CstTurbine.SyncRPM - 1)).generatorBreaker).toBe(false)
+        expect(toggle(atRpm(CstTurbine.SyncRPM + max + 1)).generatorBreaker).toBe(false)
         expect(toggle(atRpm(CstTurbine.MaxRPM)).generatorBreaker).toBe(false)
         expect(toggle(atRpm(0)).generatorBreaker).toBe(false)
       })
 
       test("a close outside the window leaves the state unchanged", () => {
-        const outside: PowerPlantState = atRpm(CstTurbine.SyncRPM + CstTurbine.BreakerRPMMargin + 1)
+        const outside: PowerPlantState = atRpm(CstTurbine.SyncRPM - 1)
         expect(reduce({ type: "TOGGLE_GENERATOR_BREAKER" }, outside)).toBe(outside)
       })
 
       test("opens when closed", () => {
         const closed = reduce({ type: "TOGGLE_GENERATOR_BREAKER" }, atRpm(CstTurbine.SyncRPM))
         expect(toggle(closed).generatorBreaker).toBe(false)
+      })
+
+      // The tile stays lit after a reverse power opening until a new sync (#202)
+      test("a new close puts out the REVERSE POWER tile", () => {
+        const afterRelay: PowerPlantState = { ...base, Turbine: { ...base.Turbine, rpm: CstTurbine.SyncRPM, reversePowerTripped: true } }
+        expect(toggle(afterRelay).reversePowerTripped).toBe(false)
+        expect(toggle(atRpm(0)).reversePowerTripped).toBe(false)
+      })
+
+      // The tiles stay lit after an ANSI 81 opening until a new sync (#211)
+      test("a new close puts out the UNDER FREQUENCY and OVER FREQUENCY tiles", () => {
+        const afterRelay: PowerPlantState = { ...base, Turbine: { ...base.Turbine, rpm: CstTurbine.SyncRPM, underFrequencyTripped: true, overFrequencyTripped: true } }
+        expect(toggle(afterRelay).underFrequencyTripped).toBe(false)
+        expect(toggle(afterRelay).overFrequencyTripped).toBe(false)
       })
 
       describe("Synchronised mode (#135)", () => {
@@ -530,14 +578,43 @@ describe("powerPlantReducer", () => {
           expect(reduce({ type: "SELECT_RUN_UP_POINT", payload: { runUpPoint } }, closedState)).toBe(closedState)
         })
 
-        test("opening by hand returns to Free, the integral cleared and the reference on the rpm", () => {
-          const opened = toggle({ ...closedState, Turbine: { ...closedState.Turbine, pidIntegralError: 7 } })
-          expect([opened.generatorBreaker, opened.speedMode, opened.pidIntegralError, opened.speedReference]).toEqual([
+        // A load rejection (#201, ADR 0027): the speed controls take over at sync speed, the shaft is free from the next tick
+        test("opening by hand ends Synchronised in Hold at 3000 rpm, the integral cleared", () => {
+          const opened = toggle({ ...closedState, Turbine: { ...closedState.Turbine, pidIntegralError: 7, runUpPoint: 1500 } })
+          expect([opened.generatorBreaker, opened.speedMode, opened.pidIntegralError, opened.speedReference, opened.runUpPoint]).toEqual([
             false,
-            "free",
+            "hold",
             0,
-            closedState.Turbine.rpm,
+            CstTurbine.SyncRPM,
+            CstTurbine.SyncRPM,
           ])
+        })
+
+        test("opening by hand in Free (after a trip) stays in Free", () => {
+          const tripped: PowerPlantState = { ...closedState, Turbine: { ...closedState.Turbine, speedMode: "free", turbineTripped: true } }
+          expect(toggle(tripped).speedMode).toBe("free")
+        })
+
+        describe("hand valve steps (#201)", () => {
+          const step = (delta: number, state: PowerPlantState): PowerPlantState =>
+            reduce({ type: "ADJUST_STEAM_TURBINE_VALVE", payload: { turbineValvePosition: delta } }, state)
+          // oil on the header and a good vacuum, so only the MW controller can refuse an opening
+          const owned: PowerPlantState = {
+            ...closedState,
+            Oil: { pumpRunning: true, headerPressure: CstOil.NominalPressure },
+            Condenser: { ...closedState.Condenser, pressure: CstCondenser.OptimalPressure },
+            Turbine: { ...closedState.Turbine, turbineValvePosition: 0.4 },
+          }
+
+          test.each([0.1, -0.1])("a step of %s is refused while the MW controller owns the valve", (delta) => {
+            expect(step(delta, owned)).toBe(owned)
+          })
+
+          test("are allowed in Free with the breaker closed (after a trip reset): no controller owns the valve", () => {
+            const free: PowerPlantState = { ...owned, Turbine: { ...owned.Turbine, speedMode: "free" } }
+            expect(step(-0.1, free).Turbine.turbineValvePosition).toBeCloseTo(0.3, 9)
+            expect(step(0.1, free).Turbine.turbineValvePosition).toBeCloseTo(0.5, 9)
+          })
         })
       })
     })
@@ -570,12 +647,13 @@ describe("powerPlantReducer", () => {
       expect(CstTurbine.LoadSetpointLimit).toBeGreaterThan(ratedOutputMW)
     })
 
-    test("opening the breaker by hand drops the load and the setpoint to 0", () => {
-      const state = withTurbine({ generatorBreaker: true, rpm: CstTurbine.SyncRPM, electricOutput: 40, loadSetpoint: 60 })
+    test("opening the breaker by hand drops the load, the reference and the setpoint to 0", () => {
+      const state = withTurbine({ generatorBreaker: true, rpm: CstTurbine.SyncRPM, electricOutput: 40, loadSetpoint: 60, loadReference: 50 })
       const opened = reduce({ type: "TOGGLE_GENERATOR_BREAKER" }, state).Turbine
       expect(opened.generatorBreaker).toBe(false)
       expect(opened.electricOutput).toBe(0)
       expect(opened.loadSetpoint).toBe(0)
+      expect(opened.loadReference).toBe(0)
     })
 
     test("closing the breaker starts with no load", () => {

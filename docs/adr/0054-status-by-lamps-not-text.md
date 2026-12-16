@@ -21,7 +21,8 @@ Rules:
 | Turbine aux, Gland steam | the reason from `glandSteamRefusal` (rotor must be turning) | a `Rotor turning` permissive lamp |
 | Turbine aux, Gland steam | "Gland steam shut off: the rotor stopped turning" (`useAutoShutOff`) | an annunciator tile **Gland steam shut off**; `useAutoShutOff` goes. The automatic shut-off leaves no plant state today, so `GlandSteamTick` gets a flag set at the shut-off and cleared when the steam is admitted again |
 | Turbine aux, Lube oil | the permissive and trip limits | nothing: the gauge zones show both limits |
-| Generation, Generator breaker | the sync band and the current RPM | nothing: `Ready to close` and the Turbine speed LCD in the group show it |
+| Generation, Generator breaker | the sync band and the current RPM | nothing: `Ready to close` (lit at a slip of 0 to +4 rpm, #203) and the Turbine speed LCD in the group show it |
+| Generation, Auto-sync (#203) | the reason from `autoSyncRefusal` (Hold at 3000 rpm, breaker open) and "No Vital bus power" | a `Hold at 3000` permissive lamp beside the switch |
 | Generation, Generator load | the reason from `loadSetpointRefusal` (close the breaker first) | a `Breaker closed` permissive lamp |
 | Deaerator, Start-up vent | the two vent warnings (vent closed with air in, vent open with the air out) | two amber lamps beside `Safe to close`, one per warning |
 | Turbine, Speed control | the refusal `title` of the mode and run-up buttons | a `Main steam valve open` permissive lamp; the tooltips stay. "Ramp up only goes up" is a rule of the selector, not a condition, so it stays a tooltip only |

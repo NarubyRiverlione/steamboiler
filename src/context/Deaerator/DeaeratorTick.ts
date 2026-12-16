@@ -20,6 +20,9 @@ const SetEnthalpy: number = getLiquidEnthalpy(SetTemperature)
 // Deaerator level as a fraction (0-1) of the vessel volume; volumetric like the hotwell's (ADR 0007)
 export const deaeratorLevel = (waterVolume: number): number => waterVolume / CstDeaerator.TotalVolume
 
+// The level at the high-high trip of the condensation pump (ADR 0045); the latch is the caller's
+export const isAtDeaeratorHighHigh = (state: DeaeratorState): boolean => deaeratorLevel(state.waterVolume) >= CstDeaerator.HighHighLevel
+
 export type DeaeratorInput = {
   intake: { mass: number; temperature: number } // kg of Return from the hotwell this tick, and its temperature
   drain: { mass: number; enthalpy: number } // kg of heater drain this tick, and its enthalpy (kJ/kg)

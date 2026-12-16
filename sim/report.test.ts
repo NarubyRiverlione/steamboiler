@@ -179,3 +179,21 @@ describe("linePath", () => {
     expect(linePath([0, 1, 2, 3], [1, NaN, 2, 3], id, id)).toBe("M0.0,1.0M2.0,2.0L3.0,3.0")
   })
 })
+
+describe("toReportHtml grid frequency (#208)", () => {
+  const samples = runScenario(scenario)
+
+  test("charts the grid frequency and the RoCoF", () => {
+    const frequency = panels.find((p) => p.title === "Generator and grid frequency")
+    expect(frequency?.series.map((s) => s.label)).toEqual(["Generator", "Grid"])
+    expect(panels.map((p) => p.title)).toContain("RoCoF (500 ms window)")
+  })
+
+  test("states the frequency nadir and when it came", () => {
+    expect(toReportHtml(scenario, samples, [], { time: 75.3, frequency: 49.8234 })).toContain("Frequency nadir 49.823 Hz at 1:15")
+  })
+
+  test("without a tick-by-tick nadir it takes the lowest sample", () => {
+    expect(toReportHtml(scenario, samples)).toContain("Frequency nadir 50.000 Hz at 0:00")
+  })
+})

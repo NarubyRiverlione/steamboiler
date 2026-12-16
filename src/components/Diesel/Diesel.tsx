@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { CstDiesel } from "../../context/const"
-import { dieselBreakerCloseRefusal, dieselOutput } from "../../context/Diesel"
+import { dieselBreakerCloseRefusal, dieselOutput, hasCoolingPower } from "../../context/Diesel"
 import usePowerPlant from "../../context/PowerPlantContext"
 import { BreakerSwitch } from "../board/BreakerSwitch"
 import { Lamp } from "../board/Lamp"
@@ -29,14 +29,15 @@ function Diesel() {
           <h3 className="board-group-title">Diesel</h3>
           <TurnSwitch
             label="Diesel run"
+            medium="power"
             offLabel="STOP"
             onLabel="RUN"
-            tone="machine"
             on={state.Diesel.status !== "stopped"}
             onToggle={() => {
               setDieselRun(state.Diesel.status === "stopped")
             }}
           />
+          <Lamp lit={hasCoolingPower(state)} tone="ok" label="Cooling power" />
           <Lamp lit={state.Diesel.status === "starting"} label="Starting" />
           <Lamp lit={state.Diesel.status === "running"} tone="ok" label="Running" />
           <RoundGauge label="Diesel output" unit="MW" value={dieselOutput(state)} min={0} max={SCALE_MAX} major={1} minor={0.5} zones={ZONES} />

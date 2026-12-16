@@ -15,14 +15,14 @@ const bypassShut: PowerPlantAction = {
 }
 
 // From the settled sync: the bypass shuts (the action is a delta) and the setpoint goes to its limit, above anything the
-// steam can carry, so the load climbs at the load rate past rated output. The gas is the limit (#74): full gas is
-// reached at about 130 MW and pressure then sags while Hold keeps opening the valve until it is fully open; the speed
-// then sags and the breaker opens at -2 rpm (#84). The electric output is the load carried, so the last load before that is the most
-// the plant can give. A fixed 100% valve would not measure it: with nothing to absorb the power the shaft speeds up.
+// steam can carry, so the load reference climbs at the load rate past rated output. The gas is the limit (#74): full gas is
+// reached at about 147 MW; the MW controller keeps opening the valve until it is fully open (about 162 MW, off the stored
+// heat), then the pressure slides to about 115 bar, where full gas carries about 144 MW. The grid holds the speed, so the
+// breaker stays closed (#201, ADR 0027); with no pressure limiter nothing stops the slide but the steam balance.
 export const maxOutput: Scenario = {
   name: "max-output",
   description:
-    "From the turbine-sync snapshot: load past rated until the turbine valve is fully open and the breaker opens on the speed sag",
+    "From the turbine-sync snapshot: load past rated until the turbine valve is fully open and the pressure slides to where full gas carries the output",
   duration: 3000,
   sampleEvery: 1,
   initial: loadSnapshot("turbine-sync"),

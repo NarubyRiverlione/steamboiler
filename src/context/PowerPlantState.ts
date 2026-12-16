@@ -59,8 +59,9 @@ export type CondenserState = {
 }
 export type SpeedMode = "free" | "rampUp" | "hold" | "synchronised" // Free: operator moves the valve; Ramp up, Hold and Synchronised: the PID does (ADR 0021); Synchronised is entered by closing the breaker, never chosen (#135)
 export type TurbineState = {
-  electricOutput: number // MW, the load the generator carries (an input to the shaft balance, ADR 0027)
-  loadSetpoint: number // MW, the operator's load target; the load moves toward it at LoadRate
+  electricOutput: number // MW: on the grid the steam's shaft power less the loss, x efficiency, negative when motoring (#201); in house load operation the auxiliary load, a resisting torque (ADR 0027)
+  loadSetpoint: number // MW, the operator's load target; the load reference moves toward it at LoadRate
+  loadReference: number // MW, the setpoint ramped at LoadRate: what the MW controller makes the output follow (#201)
   bypassValvePosition: number // 0-1 (0-100%) open
   bypassSteamFlowOut: number // kg/s
   turbineValvePosition: number // 0-1 (0-100%) open
@@ -72,8 +73,16 @@ export type TurbineState = {
   speedReference: number // rpm the PID aims at in Ramp up; follows the speed while the PID is inactive
   generatorBreaker: boolean // Whether the generator breaker is closed: the generator's tie to the grid, the export goes through it (Phase 4, #189)
   unitAuxBreaker: boolean // Whether the unit aux breaker is closed: the generator feeds the auxiliary bus; open in every scenario and a new game (#189, ADR 0053)
+  autoSync: boolean // The auto-sync turn switch: raises the speed reference to SyncRPM + AutoSyncOffset, closes the generator breaker in the slip window, then turns itself off (#203, ADR 0027)
   pidIntegralError: number // Ramp up / Hold PID accumulated rpm error (rpm·s, clamped to ±1)
   turbineTripped: boolean // set by a turbine trip, cleared only by a trip reset
+  sequentialReversePowerTime: number // s the reverse power relay has picked up with the turbine tripped (the sequential stage, #202)
+  backupReversePowerTime: number // s the reverse power relay has picked up, tripped or not (the backup stage, #202)
+  reversePowerTripped: boolean // set when either reverse power stage opens the generator breaker, cleared by the next close (#202): the REVERSE POWER tile
+  underFrequencyTime: number // s the grid frequency has stayed in the under-frequency band with the generator breaker closed (ANSI 81, #211)
+  overFrequencyTime: number // s the grid frequency has stayed in the over-frequency band with the generator breaker closed (ANSI 81, #211)
+  underFrequencyTripped: boolean // set when ANSI 81 opens the generator breaker on under-frequency, cleared by the next close (#211): the UNDER FREQUENCY tile
+  overFrequencyTripped: boolean // set when ANSI 81 opens the generator breaker on over-frequency, cleared by the next close (#211): the OVER FREQUENCY tile
   turningGearEngaged: boolean // the turning gear holds the stopped rotor at a few rpm; the valve cannot open on a stopped rotor off the gear (ADR 0051)
   glandSteamOn: boolean // gland seal steam, an operator switch: the glands are sealed while it is on (ADR 0047)
   glandSteamShutOff: boolean // set when the plant shut the steam off because the rotor stopped, cleared when the steam is admitted again; an operator switch-off does not set it (ADR 0047)
@@ -124,6 +133,23 @@ export type DieselState = {
   startElapsed: number // s since RUN while starting, 0 otherwise
 }
 
+export type EmySelector = "OFF" | "AUTO" | "ON"
+
+export type EmergencyDieselState = DieselState & {
+  warmupElapsed: number // s since running, 0 while not running; Ready to close once it reaches CstEmergencyDiesel.WarmUpTime (#198)
+}
+
+// The town grid (#208, ADR 0046 M3): one frequency, no angle, no tie line
+export type GridState = {
+  frequency: number // Hz, the grid frequency; the shaft runs at 60 × this while synchronised (two poles)
+  rocof: number // Hz/s, rate of change of frequency over the last CstGrid.RocofWindow
+  recentFrequencies: number[] // Hz, the frequency at the end of each of the last RocofWindow / DeltaTime ticks, oldest first
+  restOfGrid: number // MW the rest of the grid supplies: scheduled + primary, limited to 0 .. CstGrid.Ceiling plus the plant's grid-fed auxiliary load (#209)
+  scheduled: number // MW the secondary control has scheduled (starts at the town demand); moved by an integral on the frequency error
+  primary: number // MW the droop response adds to the scheduled output, after its first-order lag
+  townDemand: number // MW the town draws at nominal frequency; starts at CstGrid.TownDemand, stepped by GRID_DEMAND_STEP (#209)
+}
+
 type PowerPlantState = {
   Boiler: BoilerState
   Deaerator: DeaeratorState
@@ -134,9 +160,14 @@ type PowerPlantState = {
   gridSupplyBreaker: boolean // the grid feeds the auxiliary bus while closed; closed in every scenario and a new game (#141, ADR 0053)
   Diesel: DieselState
   dieselBreaker: boolean // the onsite diesel feeds the auxiliary bus while closed; open in every scenario and a new game (#169, ADR 0053)
-  upsBreaker: boolean // the battery breaker: the UPS battery feeds the safety bus on a dead Auxiliary bus while closed; manual, needs no power (#143)
-  upsCharge: number // percent 0-100; drains with the UPS breaker closed and the Auxiliary bus dead, recharges while it is live
-  simulationEnded: boolean // latched when the UPS charge reaches 0%: the tick no longer advances the plant (#143)
+  EmergencyDiesel: EmergencyDieselState // the EMY diesel on the Vital bus: no rating, no overload (#198, ADR 0056)
+  emySelector: EmySelector // OFF never starts, AUTO starts on a dead Vital bus and keeps running, ON is the test run (#198)
+  emyBreaker: boolean // EMY diesel to Vital bus: automatic only, closes on a dead Vital bus once the diesel runs (#198)
+  vitalFeedBreaker: boolean // Aux→Vital: opens by itself on a dead Auxiliary bus; the operator closes it on a live one, with control power (#196, ADR 0056)
+  safetyFeedBreaker: boolean // Vital→Safety: opens by itself on a dead Vital bus, the battery takes over; the operator closes it on a live Vital bus, no control power (#196)
+  upsCharge: number // percent 0-100; drains while the battery feeds (Vital→Safety open), recharges only with it closed on a live Vital bus
+  simulationEnded: boolean // latched when the UPS charge reaches 0% with the Vital bus dead: the tick no longer advances the plant (#143, #196)
   auxiliaryLoad: number // MW, what the pumps and turbine auxiliaries draw (#140); net output = electric output - this
+  Grid: GridState // the town grid (#208): ticked last in PowerPlantTick, read by the turbine on the next tick
 }
 export default PowerPlantState

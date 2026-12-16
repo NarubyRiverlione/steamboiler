@@ -16,7 +16,8 @@ function renderBoard(state: PowerPlantState) {
   const value = {
     state,
     dispatch: vi.fn(),
-    toggleUpsBreaker: vi.fn(),
+    toggleVitalFeedBreaker: vi.fn(),
+    toggleSafetyFeedBreaker: vi.fn(),
     simulatedSeconds: 60,
     playbackSpeed: 1,
     setPlaybackSpeed: vi.fn(),
@@ -57,7 +58,6 @@ function livePlant(): PowerPlantState {
   const state: PowerPlantState = makeInitialState()
   state.gridSupplyBreaker = true
   state.Turbine.generatorBreaker = true
-  state.upsBreaker = true
   state.upsCharge = 87.4
   state.Deaerator.feedPumpValvePosition = 0.5
   state.Condenser.condensationPumpValvePosition = 1
@@ -74,7 +74,7 @@ describe("electrical overview", () => {
     expect(screen.getByLabelText("Grid supply breaker: closed")).toBeTruthy()
     expect(screen.getByLabelText("Generator breaker: closed")).toBeTruthy()
     expect(screen.getByLabelText("Diesel generator breaker: open")).toBeTruthy()
-    expect(screen.getByLabelText("Battery breaker: closed")).toBeTruthy()
+    expect(screen.getByLabelText("Battery breaker: open")).toBeTruthy()
   })
 
   it("lights a source line only while its breaker is closed", () => {
@@ -116,7 +116,7 @@ describe("electrical overview", () => {
     state.upsCharge = 0
     renderBare(state)
     const boxes: Element[] = Array.from(document.querySelectorAll(".board-node .board-node-box, .board-node .board-breaker-symbol"))
-    expect(boxes.length).toBe(14)
+    expect(boxes.length).toBe(16)
     expect(boxes.filter(dimmed)).toEqual([])
     expect(
       dimmed(document.querySelector("[data-grid] .board-node-box:not(.board-node .board-node-box)")),
@@ -175,47 +175,94 @@ describe("electrical overview", () => {
     expect(screen.getByLabelText("Emergency equipment: on")).toBeTruthy()
   })
 
-  it("keeps the safety bus lit from the Auxiliary bus with the battery breaker open (#190)", () => {
-    const open: PowerPlantState = livePlant()
-    open.upsBreaker = false
-    renderBoard(open)
-    expect(dimmed(bus("safety"))).toBe(false)
+  it("draws the chain: Aux→Vital and Vital→Safety closed, the battery breaker open, the feeds lit (#196)", () => {
+    renderBoard(livePlant())
+    expect(screen.getByLabelText("Aux to Vital breaker: closed")).toBeTruthy()
+    expect(screen.getByLabelText("Vital to Safety breaker: closed")).toBeTruthy()
+    expect(screen.getByLabelText("Battery breaker: open")).toBeTruthy()
+    expect(dimmed(document.querySelector('[data-feed="vital"]'))).toBe(false)
+    expect(dimmed(document.querySelector('[data-feed="safety-ac"]'))).toBe(false)
+    expect(dimmed(document.querySelector('[data-feed="safety"]'))).toBe(true)
   })
 
-  it("draws the rectifier feed from the Auxiliary bus, lit with it and dimmed on a dead bus (#190)", () => {
-    renderBoard(livePlant())
-    expect(dimmed(document.querySelector('[data-feed="safety-ac"]'))).toBe(false)
-    cleanup()
+  it("on a lost grid the chain is open, the battery feeds the safety bus and its feed is lit (#196)", () => {
     const state: PowerPlantState = livePlant()
     state.gridSupplyBreaker = false
     state.Turbine.generatorBreaker = false
+    state.vitalFeedBreaker = false
+    state.safetyFeedBreaker = false
     renderBare(state)
+    expect(screen.getByLabelText("Aux to Vital breaker: open")).toBeTruthy()
+    expect(screen.getByLabelText("Vital to Safety breaker: open")).toBeTruthy()
+    expect(screen.getByLabelText("Battery breaker: closed")).toBeTruthy()
+    expect(dimmed(document.querySelector('[data-feed="vital"]'))).toBe(true)
     expect(dimmed(document.querySelector('[data-feed="safety-ac"]'))).toBe(true)
+    expect(dimmed(document.querySelector('[data-feed="safety"]'))).toBe(false)
+    expect(dimmed(bus("vital"))).toBe(true)
+    expect(dimmed(bus("safety"))).toBe(false)
   })
 
-  it("dims the safety bus on a dead Auxiliary bus with the battery breaker open or the charge at 0", () => {
-    const open: PowerPlantState = livePlant()
-    open.gridSupplyBreaker = false
-    open.Turbine.generatorBreaker = false
-    open.upsBreaker = false
-    renderBare(open)
-    expect(dimmed(bus("safety"))).toBe(true)
-    expect(text("Safety bus voltage")).toBe("0 V DC")
-    cleanup()
+  it("dims the safety bus with a flat battery and Vital→Safety open", () => {
     const empty: PowerPlantState = livePlant()
-    empty.gridSupplyBreaker = false
-    empty.Turbine.generatorBreaker = false
+    empty.safetyFeedBreaker = false
     empty.upsCharge = 0
     renderBare(empty)
     expect(dimmed(bus("safety"))).toBe(true)
+    expect(text("Safety bus voltage")).toBe("0 V DC")
+  })
+
+  it("marks the EMY and Battery breakers automatic with an A; they and the other interlocked breakers get a dashed frame, no other breaker", () => {
+    renderBoard(livePlant())
+    const breakers: Element[] = Array.from(document.querySelectorAll("[data-closed]"))
+    const automatic: (string | null)[] = breakers
+      .filter((b) => b.getAttribute("data-automatic") === "true")
+      .map((b) => b.getAttribute("aria-label"))
+    expect(automatic.map((n) => n?.split(":")[0]).sort()).toEqual(["Battery breaker", "EMY breaker"])
+    for (const b of breakers) {
+      const auto: boolean = b.getAttribute("data-automatic") === "true"
+      const partner: boolean = /^(Aux to Vital|Vital to Safety|Grid supply|Unit aux) breaker:/.test(b.getAttribute("aria-label") ?? "")
+      expect(b.querySelector(".board-breaker-frame") !== null).toBe(auto || partner)
+      expect(b.querySelector(".board-breaker-auto")?.textContent ?? null).toBe(auto ? "A" : null)
+    }
+  })
+
+  it("joins each pair of interlocked breakers by a dashed line, from frame edge to frame edge", () => {
+    renderBoard(livePlant())
+    const centre = (name: string): [number, number] => {
+      const transform: string = screen.getByLabelText(new RegExp("^" + name + ": ")).getAttribute("transform") ?? ""
+      const match: RegExpMatchArray | null = /translate\(([\d.]+) ([\d.]+)\)/.exec(transform)
+      return [Number(match?.[1]), Number(match?.[2])]
+    }
+    // On the edge of the drawn breaker footprint (half size 15 × 150%)
+    const onEdge = ([px, py]: number[], name: string): boolean => {
+      const [cx, cy] = centre(name)
+      return Math.max(Math.abs(px - cx), Math.abs(py - cy)) === 22.5
+    }
+    const lines: Element[] = Array.from(document.querySelectorAll("[data-interlock]"))
+    expect(lines.map((l) => l.getAttribute("data-breakers"))).toEqual([
+      "EMY breaker|Aux to Vital breaker",
+      "Battery breaker|Vital to Safety breaker",
+      "Grid supply breaker|Unit aux breaker",
+    ])
+    for (const l of lines) {
+      const [from, to] = (l.getAttribute("data-breakers") ?? "").split("|")
+      const points: number[][] = (l.getAttribute("d") ?? "")
+        .replace("M ", "")
+        .split(" L ")
+        .map((p) => p.split(" ").map(Number))
+      expect(onEdge(points[0], from)).toBe(true)
+      expect(onEdge(points[points.length - 1], to)).toBe(true)
+    }
   })
 
   it("links the breakers and the diesel to the pages that hold them", () => {
     renderBoard(livePlant())
     const hrefOf = (name: string): string | null => screen.getByRole("link", { name }).getAttribute("href")
     expect(hrefOf("Grid supply breaker, opens Auxiliary bus")).toBe("/auxiliary-bus")
-    expect(hrefOf("Battery breaker, opens Auxiliary bus")).toBe("/auxiliary-bus")
-    expect(hrefOf("UPS, opens Auxiliary bus")).toBe("/auxiliary-bus")
+    expect(hrefOf("Aux to Vital breaker, opens Emergency power")).toBe("/emergency-power")
+    expect(hrefOf("Vital to Safety breaker, opens Emergency power")).toBe("/emergency-power")
+    expect(hrefOf("UPS, opens Emergency power")).toBe("/emergency-power")
+    expect(screen.queryByRole("link", { name: /^Battery breaker/ })).toBeNull()
     expect(hrefOf("Generator, opens Generation")).toBe("/generation")
     expect(hrefOf("Generator breaker, opens Generation")).toBe("/generation")
     expect(hrefOf("Unit aux breaker, opens Auxiliary bus")).toBe("/auxiliary-bus")
@@ -245,7 +292,8 @@ describe("electrical overview", () => {
     expect(colourOf(bus("aux"))).toBe("board-electrical-aux")
     expect(colourOf(document.querySelector("[data-consumers]"))).toBe("board-electrical-aux")
     expect(colourOf(bus("vital"))).toBe("board-electrical-vital")
-    expect(colourOf(document.querySelector('[data-feed="vital"]'))).toBe("board-electrical-vital")
+    expect(colourOf(document.querySelector('[data-feed="vital"]'))).toBe("board-electrical-aux")
+    expect(colourOf(document.querySelector('[data-feed="safety-ac"]'))).toBe("board-electrical-vital")
     expect(colourOf(bus("safety"))).toBe("board-electrical-safety")
   })
 
@@ -262,6 +310,8 @@ describe("electrical overview", () => {
     const state: PowerPlantState = livePlant()
     state.gridSupplyBreaker = false
     state.Turbine.generatorBreaker = false
+    state.vitalFeedBreaker = false
+    state.safetyFeedBreaker = false
     renderBoard(state)
     expect(text("Auxiliary bus voltage")).toBe("")
     expect(text("Boiler feed pump draw")).toBe("")

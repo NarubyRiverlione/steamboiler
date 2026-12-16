@@ -9,6 +9,7 @@ import {
   generatorBreakerCloseRefusal,
   isAtSyncSpeed,
   isAtOverspeed,
+  isInSyncWindow,
   loadAfter,
   loadSetpointRefusal,
   maxTurbineValvePosition,
@@ -16,6 +17,7 @@ import {
   runUpPointRefusal,
   shaftWorkFraction,
   speedModeRefusal,
+  syncOutputMW,
 } from "./turbineCalculations"
 
 const { CstCondenser, CstTurbine } = CstSimulation
@@ -82,6 +84,22 @@ describe("ratedOutputMW", () => {
   })
 })
 
+// Stiff grid (#201, ADR 0027): at sync speed the output is the steam's shaft power less the shaft loss, x generator efficiency
+describe("syncOutputMW", () => {
+  test("is the shaft power less the loss, x efficiency: 100 kg/s over a 1000 kJ/kg drop gives 78.29 MW", () => {
+    // (100 x 1000 kJ/kg x 0.85 - the 5.112 MW loss at 3000 rpm: 3% of 134 kg/s over 1496 kJ/kg x 0.85) x 0.98
+    expect(syncOutputMW(100, 1000)).toBeCloseTo(78.2904, 3)
+  })
+
+  test("goes negative with no steam: the generator motors at the shaft loss, about 5.0 MW", () => {
+    expect(syncOutputMW(0, 1000)).toBeCloseTo(-5.0096, 3)
+  })
+
+  test("is 0 at the no-load flow over the rated drop", () => {
+    expect(syncOutputMW(CstTurbine.NoLoadFlowFraction * CstTurbine.RatedSteamFlow, CstTurbine.RatedEnthalpyDrop)).toBeCloseTo(0, 9)
+  })
+})
+
 describe("loadAfter", () => {
   const step: number = (CstTurbine.LoadRate * ratedOutputMW * CstSimulation.DeltaTime) / 60
 
@@ -118,20 +136,30 @@ describe("loadSetpointRefusal", () => {
 
 describe("generatorBreakerCloseRefusal", () => {
   const open = { ...makeInitialState().Turbine, generatorBreaker: false }
-  const margin = CstTurbine.BreakerRPMMargin
+  const max = CstTurbine.SyncSlipMax
 
-  test("refused below and above the window, with a reason", () => {
-    expect(generatorBreakerCloseRefusal({ ...open, rpm: CstTurbine.SyncRPM - margin - 1 })).toBeTypeOf("string")
-    expect(generatorBreakerCloseRefusal({ ...open, rpm: CstTurbine.SyncRPM + margin + 1 })).toBeTypeOf("string")
+  test("refused below sync speed (negative slip) and above the slip limit, with a reason", () => {
+    expect(generatorBreakerCloseRefusal({ ...open, rpm: CstTurbine.SyncRPM - 0.1 })).toBeTypeOf("string")
+    expect(generatorBreakerCloseRefusal({ ...open, rpm: CstTurbine.SyncRPM - 2 })).toBeTypeOf("string")
+    expect(generatorBreakerCloseRefusal({ ...open, rpm: CstTurbine.SyncRPM + max + 0.1 })).toBeTypeOf("string")
   })
 
-  test("allowed at the window edges and inside", () => {
-    for (const rpm of [CstTurbine.SyncRPM - margin, CstTurbine.SyncRPM, CstTurbine.SyncRPM + margin])
+  test("allowed at the window edges (0 and +4 rpm) and inside", () => {
+    for (const rpm of [CstTurbine.SyncRPM, CstTurbine.SyncRPM + 1, CstTurbine.SyncRPM + max])
       expect(generatorBreakerCloseRefusal({ ...open, rpm })).toBeUndefined()
   })
 
   test("opening is never refused", () => {
     expect(generatorBreakerCloseRefusal({ ...open, generatorBreaker: true, rpm: 0 })).toBeUndefined()
+  })
+})
+
+describe("isInSyncWindow", () => {
+  test("slip 0 to +SyncSlipMax rpm, positive slip only", () => {
+    expect(isInSyncWindow(CstTurbine.SyncRPM - 0.01)).toBe(false)
+    expect(isInSyncWindow(CstTurbine.SyncRPM)).toBe(true)
+    expect(isInSyncWindow(CstTurbine.SyncRPM + CstTurbine.SyncSlipMax)).toBe(true)
+    expect(isInSyncWindow(CstTurbine.SyncRPM + CstTurbine.SyncSlipMax + 0.01)).toBe(false)
   })
 })
 
